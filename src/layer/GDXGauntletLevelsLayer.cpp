@@ -421,6 +421,11 @@ void GDXGauntletLevelsLayer::onEnter() {
     gdx::setPlayingGauntletLevel(false);
 }
 
+void GDXGauntletLevelsLayer::onEnterTransitionDidFinish() {
+    CCLayer::onEnterTransitionDidFinish();
+    this->refreshCompletionIcons();
+}
+
 int GDXGauntletLevelsLayer::gauntletId() const {
     if (m_gauntletData.isObject()) {
         return m_gauntletData["id"].asInt().unwrapOr(m_gauntletData["index"].asInt().unwrapOr(m_gauntletIndex));

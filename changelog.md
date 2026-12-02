@@ -1,7 +1,10 @@
 ## v1.1.1
 
-- Added Muitiline on Description Text Inputs
+- Re-added [Badgified API](mod:dasshu.badgified) support
+- Added Multiline support on Description Text Inputs
 - Minor UI Tweaks
+- Fixed bug where the gauntlet sprite on the gauntlet levels that is beaten still shown as darkened when the gauntlet is completed
+- Fixed the text input caption label sized incorrectly
 
 ## v1.1.0
 

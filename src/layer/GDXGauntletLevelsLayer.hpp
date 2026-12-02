@@ -20,6 +20,7 @@ public:
 private:
     bool init(CCArray* levels, const std::string& title, const cocos2d::ccColor3B& color, int gauntletIndex, const matjson::Value& gauntletData, bool localMode);
     void onEnter() override;
+    void onEnterTransitionDidFinish() override;
     void keyBackClicked() override;
     void update(float dt) override;
     void onLevelClicked(CCObject* sender);

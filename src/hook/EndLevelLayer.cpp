@@ -79,6 +79,7 @@ class $modify(GDXEndLevelLayer, EndLevelLayer) {
                 body["attempts"] = static_cast<int>(this->m_playLayer->m_level->m_attempts);
                 body["time"] = static_cast<int>(this->m_playLayer->m_level->m_attemptTime);
                 body["jumps"] = static_cast<int>(this->m_playLayer->m_level->m_jumps);
+                body["isPlatformer"] = static_cast<bool>(this->m_playLayer->m_isPlatformer);
 
                 auto self = Ref<EndLevelLayer>(this);
                 m_fields->m_requestTask.spawn([self = std::move(self), url = std::move(url), body = std::move(body), levelId]() mutable -> arc::Future<> {

@@ -632,6 +632,7 @@ namespace gdx {
             if (texture->getName() != 0) {
                 auto sprite = CCSprite::createWithTexture(texture);
                 if (sprite) {
+                    sprite->setID("gauntlet-image");
                     if (sprite->getContentSize().width > 0 && sprite->getContentSize().height > 0) {
                         const float scale = std::min(
                             size.width / sprite->getContentSize().width,

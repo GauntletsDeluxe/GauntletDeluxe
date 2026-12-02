@@ -212,12 +212,14 @@ bool GDXAddGauntletPopup::init() {
     m_nameInput = TextInput::create(80.f, "Gauntlet Name", "chatFont.fnt");
     m_nameInput->setLabel("Gauntlet Name");
     m_nameInput->getCaptionLabel()->setFont("goldFont.fnt");
+    m_nameInput->getCaptionLabel()->setScale(0.4f);
     m_nameInput->setCommonFilter(CommonFilter::Any);
     m_mainLayer->addChildAtPosition(m_nameInput, Anchor::Left, {65, 80});
 
     m_descriptionInput = TextInput::createMultiline({105.f, 40.f}, "Gauntlet Description", "chatFont.fnt");
     m_descriptionInput->setLabel("Gauntlet Description");
     m_descriptionInput->getCaptionLabel()->setFont("goldFont.fnt");
+    m_descriptionInput->getCaptionLabel()->setScale(0.4f);
     m_descriptionInput->setCommonFilter(CommonFilter::Any);
     m_mainLayer->addChildAtPosition(m_descriptionInput, Anchor::Left, {75, 30});
 
@@ -225,12 +227,14 @@ bool GDXAddGauntletPopup::init() {
         m_suggestedByInput = TextInput::create(80.f, "Suggested By", "chatFont.fnt");
         m_suggestedByInput->setLabel("Suggested By");
         m_suggestedByInput->getCaptionLabel()->setFont("goldFont.fnt");
+        m_suggestedByInput->getCaptionLabel()->setScale(0.4f);
         m_suggestedByInput->setCommonFilter(CommonFilter::Int);
         m_mainLayer->addChildAtPosition(m_suggestedByInput, Anchor::Left, {65, -20});
 
         m_spriteByInput = TextInput::create(80.f, "Sprite By", "chatFont.fnt");
         m_spriteByInput->setLabel("Sprite By");
         m_spriteByInput->getCaptionLabel()->setFont("goldFont.fnt");
+        m_spriteByInput->getCaptionLabel()->setScale(0.4f);
         m_spriteByInput->setCommonFilter(CommonFilter::Int);
         m_mainLayer->addChildAtPosition(m_spriteByInput, Anchor::Left, {155, -20});
     }
@@ -240,6 +244,7 @@ bool GDXAddGauntletPopup::init() {
         m_gauntletReward->setCommonFilter(CommonFilter::Int);
         m_gauntletReward->setLabel("Gauntlet Reward");
         m_gauntletReward->getCaptionLabel()->setFont("goldFont.fnt");
+        m_gauntletReward->getCaptionLabel()->setScale(0.4f);
         m_mainLayer->addChildAtPosition(m_gauntletReward, Anchor::Left, {155, 80});
     }
 
