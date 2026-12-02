@@ -340,7 +340,11 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
         if (gdx::isManager() || gdx::isContributor() || gdx::isLeaderboardMod()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->onClose(nullptr);
+#if defined(GEODE_IS_IOS)
+                upopupRef->closePopup();
+#else
+                upopupRef->onClose(nullptr);
+#endif
                 GDXGauntletManagePopup::create()->show();
             });
         }
