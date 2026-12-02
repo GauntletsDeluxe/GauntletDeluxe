@@ -5,6 +5,7 @@
 - Minor UI Tweaks
 - Fixed bug where the gauntlet sprite on the gauntlet levels that is beaten still shown as darkened when the gauntlet is completed
 - Fixed the text input caption label sized incorrectly
+- Added macOS and iOS support back
 
 ## v1.1.0
 
