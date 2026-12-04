@@ -193,7 +193,7 @@ class $modify(GDXPlayLayer, PlayLayer) {
                     saveCompletedGauntletLevels(completedLevels, false);
                 }
 
-                appendCurrency(CCSprite::createWithSpriteFrameName("GDX_levelPoint.png"_spr), levelPointsValue, rewardValue, false, ccColor3B{ 217, 40, 250 }, true);
+                appendCurrency(CCSprite::createWithSpriteFrameName("GDX_levelPoint.png"_spr), nullptr, levelPointsValue, rewardValue, false, ccColor3B{ 217, 40, 250 }, true);
             });
             co_return;
         }, []() {});
