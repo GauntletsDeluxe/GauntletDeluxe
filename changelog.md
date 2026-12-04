@@ -1,4 +1,4 @@
-## v1.1.1
+## v1.1.2
 
 - Added support for [Currency Reward API](mod:arcticwoof.currency-reward-api)
 <mod:arcticwoof.currency-reward-api>
