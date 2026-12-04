@@ -8,7 +8,7 @@
 	},
 	"id": "arcticwoof.gauntlets_deluxe",
 	"name": "Gauntlets Deluxe",
-	"version": "v1.1.1",
+	"version": "v1.1.2",
 	"developers": [
 		"ArcticWoof",
 		"Supernova3339"
@@ -17,7 +17,8 @@
 	"dependencies": {
 		"geode.node-ids": ">=v1.23.3",
 		"dankmeme.argon": ">=2.0.0-beta.1",
-		"dasshu.badgified": ">=1.0.0"
+		"dasshu.badgified": ">=1.0.0",
+		"arcticwoof.currency-reward-api": ">=v1.0.0"
 	},
 	"resources": {
 		"spritesheets": {

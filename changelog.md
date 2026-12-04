@@ -1,5 +1,11 @@
 ## v1.1.1
 
+- Added support for [Currency Reward API](mod:arcticwoof.currency-reward-api)
+<mod:arcticwoof.currency-reward-api>
+- Improved anti-cheat system
+
+## v1.1.1
+
 - Re-added [Badgified API](mod:dasshu.badgified) support
 - Added Multiline support on Description Text Inputs
 - Minor UI Tweaks
