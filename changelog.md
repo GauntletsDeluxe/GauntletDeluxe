@@ -3,6 +3,9 @@
 - Added support for [Currency Reward API](mod:arcticwoof.currency-reward-api)
 <mod:arcticwoof.currency-reward-api>
 - Improved anti-cheat system
+- Replaced `UploadActionPopup` with `geode::ProcessPopup`
+- Fixed togglers to use the Geode toggler system
+- Added level position on the add gauntlet popup
 
 ## v1.1.1
 

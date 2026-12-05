@@ -2,7 +2,7 @@
 #include "../include/GDXConstant.hpp"
 #include <Geode/ui/Button.hpp>
 #include <Geode/ui/Label.hpp>
-#include <Geode/binding/UploadActionPopup.hpp>
+#include <Geode/ui/ProcessPopup.hpp>
 #include <Geode/ui/Layout.hpp>
 #include <Geode/utils/web.hpp>
 #include <dankmeme.argon/argon.hpp>
@@ -111,7 +111,7 @@ void GDXLikeItemPopup::sendFeedback(const std::string& type) {
 
     m_isSending = true;
 
-    auto upopup = UploadActionPopup::create(nullptr, "Sending feedback...");
+    auto upopup = ProcessPopup::create("Sending feedback...");
     if (upopup) {
         upopup->show();
     }
@@ -126,7 +126,7 @@ void GDXLikeItemPopup::sendFeedback(const std::string& type) {
 
     m_selfHold = this;
     auto self = Ref<GDXLikeItemPopup>(this);
-    auto upopupRef = Ref<UploadActionPopup>(upopup);
+    auto upopupRef = Ref<ProcessPopup>(upopup);
     m_requestTask.spawn([self = std::move(self), upopupRef = std::move(upopupRef), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
@@ -134,7 +134,7 @@ void GDXLikeItemPopup::sendFeedback(const std::string& type) {
                 if (self) self->m_isSending = false;
                 if (!upopupRef) return;
                 if (upopupRef) {
-                    upopupRef->showFailMessage("Authentication failed.");
+                    upopupRef->setFailure("Authentication failed.");
                 }
             });
             co_return;
@@ -153,7 +153,7 @@ void GDXLikeItemPopup::sendFeedback(const std::string& type) {
                 if (self) self->m_isSending = false;
                 if (!upopupRef) return;
                 if (upopupRef) {
-                    upopupRef->showFailMessage(errMsg);
+                    upopupRef->setFailure(errMsg);
                 }
             });
             co_return;
@@ -165,7 +165,7 @@ void GDXLikeItemPopup::sendFeedback(const std::string& type) {
                 if (self) self->m_isSending = false;
                 if (!upopupRef) return;
                 if (upopupRef) {
-                    upopupRef->showFailMessage("Failed to parse response.");
+                    upopupRef->setFailure("Failed to parse response.");
                 }
             });
             co_return;
@@ -178,7 +178,7 @@ void GDXLikeItemPopup::sendFeedback(const std::string& type) {
                 if (self) self->m_isSending = false;
                 if (!upopupRef) return;
                 if (upopupRef) {
-                    upopupRef->showFailMessage(errMsg);
+                    upopupRef->setFailure(errMsg);
                 }
             });
             co_return;
@@ -188,7 +188,7 @@ void GDXLikeItemPopup::sendFeedback(const std::string& type) {
             if (self) self->m_isSending = false;
             if (!upopupRef) return;
             if (upopupRef) {
-                upopupRef->showSuccessMessage("Feedback sent.");
+                upopupRef->setSuccess("Feedback sent.");
             }
             if (self) self->onClose(nullptr);
         });

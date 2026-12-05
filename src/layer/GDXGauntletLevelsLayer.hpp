@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <vector>
 #include <Geode/ui/Button.hpp>
+#include <Geode/ui/Toggler.hpp>
 
 using namespace geode::prelude;
 
@@ -39,7 +40,7 @@ private:
     matjson::Value m_gauntletData;
 
     CCMenu* m_levelsMenu = nullptr;
-    Button* m_favoriteBtn = nullptr;
+    Toggler* m_favoriteBtn = nullptr;
     Button* m_feedbackBtn = nullptr;
     Button* m_safeBtn = nullptr;
     bool m_gauntletCompleted = false;

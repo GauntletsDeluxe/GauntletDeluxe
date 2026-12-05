@@ -3,7 +3,7 @@
 #include <Geode/ui/Popup.hpp>
 #include "../popup/GDXLinkDiscordPopup.hpp"
 #include "GDXGeeheeComic.hpp"
-#include <Geode/binding/UploadActionPopup.hpp>
+#include <Geode/ui/ProcessPopup.hpp>
 #include <Geode/ui/BasedButtonSprite.hpp>
 #include <asp/fs.hpp>
 #include <unordered_set>
@@ -164,7 +164,7 @@ void GDXLeaderboardLayer::onComic(CCObject* sender) {
 }
 
 void GDXLeaderboardLayer::onSyncAccount(CCObject* sender) {
-    auto upopup = UploadActionPopup::create(nullptr, "Syncing account...");
+    auto upopup = ProcessPopup::create("Syncing account...");
     upopup->show();
 
     auto accountData = argon::getGameAccountData();
@@ -172,12 +172,12 @@ void GDXLeaderboardLayer::onSyncAccount(CCObject* sender) {
     matjson::Value body = matjson::Value::object();
     body["accountId"] = accountData.accountId;
 
-    auto upopupRef = Ref<UploadActionPopup>(upopup);
+    auto upopupRef = Ref<ProcessPopup>(upopup);
     m_syncAccountTask.spawn([upopupRef = std::move(upopupRef), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([upopupRef] {
-                if (upopupRef) upopupRef->showFailMessage("Authentication failed.");
+                if (upopupRef) upopupRef->setFailure("Authentication failed.");
             });
             co_return;
         }
@@ -192,7 +192,7 @@ void GDXLeaderboardLayer::onSyncAccount(CCObject* sender) {
         if (response.error() || response.cancelled() || !response.ok()) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to sync account.");
             co_await async::waitForMainThread([upopupRef, errMsg = std::move(errMsg)] {
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -206,7 +206,7 @@ void GDXLeaderboardLayer::onSyncAccount(CCObject* sender) {
         }
         if (!success) {
             co_await async::waitForMainThread([upopupRef] {
-                if (upopupRef) upopupRef->showFailMessage("Failed to sync account.");
+                if (upopupRef) upopupRef->setFailure("Failed to sync account.");
             });
             co_return;
         }
@@ -222,8 +222,8 @@ void GDXLeaderboardLayer::onSyncAccount(CCObject* sender) {
 
         co_await async::waitForMainThread([upopupRef, levelsSaved, gauntletsSaved] {
             if (!upopupRef) return;
-            if (levelsSaved && gauntletsSaved) upopupRef->showSuccessMessage("Account synced successfully.");
-            else upopupRef->showFailMessage("Failed to save sync data.");
+            if (levelsSaved && gauntletsSaved) upopupRef->setSuccess("Account synced successfully.");
+            else upopupRef->setFailure("Failed to save sync data.");
         });
 
         co_return; }, []() {});

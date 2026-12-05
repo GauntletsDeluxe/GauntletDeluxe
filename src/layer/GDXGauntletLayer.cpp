@@ -7,7 +7,7 @@
 #include "../popup/GDXShowTagsPopup.hpp"
 #include "../popup/GDXTagsFiltersPopup.hpp"
 #include <Geode/Enums.hpp>
-#include <Geode/binding/UploadActionPopup.hpp>
+#include <Geode/ui/ProcessPopup.hpp>
 #include <algorithm>
 #include <Geode/Geode.hpp>
 #include <Geode/binding/ButtonSprite.hpp>
@@ -116,20 +116,20 @@ bool GDXGauntletLayer::init() {
     auto refreshBtn = Button::createWithNode(refreshSpr, [this](Button* sender) { this->onRefreshGauntlets(sender); });
 
     // recent toggle
-    m_recentToggle = Button::createWithNode(createRecentToggleSprite(m_recentFilter), [this](Button* sender) { this->onToggleRecent(sender); });
+    m_recentToggle = Toggler::create(createRecentToggleSprite(false), createRecentToggleSprite(true), [this](Toggler* sender, bool) { this->onToggleRecent(sender); });
     updateRecentToggleState();
 
     // favorite toggle
-    m_favoriteToggle = Button::createWithNode(createFavoriteToggleSprite(m_favoriteFilter), [this](Button* sender) { this->onToggleFavorite(sender); });
+    m_favoriteToggle = Toggler::create(createFavoriteToggleSprite(false), createFavoriteToggleSprite(true), [this](Toggler* sender, bool) { this->onToggleFavorite(sender); });
     updateFavoriteToggleState();
 
-    m_localToggle = Button::createWithNode(createLocalToggleSprite(m_localMode), [this](Button* sender) { this->onToggleLocalMode(sender); });
+    m_localToggle = Toggler::create(createLocalToggleSprite(false), createLocalToggleSprite(true), [this](Toggler* sender, bool) { this->onToggleLocalMode(sender); });
     updateLocalToggleState();
     updateRecentToggleState();
     updateFavoriteToggleState();
 
     auto bottomRightMenu = CCMenu::create();
-    for (auto btn : {refreshBtn, m_localToggle, m_recentToggle, m_favoriteToggle}) bottomRightMenu->addChild(btn);
+    for (auto btn : {refreshBtn, static_cast<Button*>(m_localToggle), static_cast<Button*>(m_recentToggle), static_cast<Button*>(m_favoriteToggle)}) bottomRightMenu->addChild(btn);
     if (bottomRightMenu) {
         bottomRightMenu->setPosition({winSize.width - 10, 10});
         bottomRightMenu->setContentHeight(100);
@@ -265,7 +265,7 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
         return;
     }
 
-    auto upopup = UploadActionPopup::create(nullptr, "Getting access...");
+    auto upopup = ProcessPopup::create("Getting access...");
     upopup->show();
 
     auto accountData = argon::getGameAccountData();
@@ -273,13 +273,13 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
     matjson::Value body = matjson::Value::object();
     body["accountId"] = accountData.accountId;
 
-    auto upopupRef = Ref<UploadActionPopup>(upopup);
+    auto upopupRef = Ref<ProcessPopup>(upopup);
     m_syncAccountTask.spawn([upopupRef = std::move(upopupRef), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Authentication failed.");
+                if (upopupRef) upopupRef->setFailure("Authentication failed.");
             });
             co_return;
         }
@@ -295,7 +295,7 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to get access.");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), errMsg = std::move(errMsg)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -304,7 +304,7 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
         if (!jsonResult) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Failed to get access.");
+                if (upopupRef) upopupRef->setFailure("Failed to get access.");
             });
             co_return;
         }
@@ -314,7 +314,7 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
         if (!result.isObject() || !success) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Failed to get access.");
+                if (upopupRef) upopupRef->setFailure("Failed to get access.");
             });
             co_return;
         }
@@ -332,7 +332,7 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Permissions Denied");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), errMsg = std::move(errMsg)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -340,11 +340,7 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
         if (gdx::isManager() || gdx::isContributor() || gdx::isLeaderboardMod()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef)]() {
                 if (!upopupRef) return;
-#if defined(GEODE_IS_IOS)
-                upopupRef->closePopup();
-#else
-                upopupRef->onClose(nullptr);
-#endif
+                static_cast<Popup*>(upopupRef.data())->onClose(nullptr);
                 GDXGauntletManagePopup::create()->show();
             });
         }
@@ -1548,10 +1544,7 @@ void GDXGauntletLayer::updatePageButtons() {
 
 void GDXGauntletLayer::updateLocalToggleState() {
     if (m_localToggle) {
-        auto sprite = createLocalToggleSprite(m_localMode);
-        if (sprite) {
-            m_localToggle->setDisplayNode(sprite);
-        }
+        m_localToggle->setToggled(m_localMode);
     }
     if (m_levelPointsSpr) {
         m_levelPointsSpr->setVisible(!m_localMode);
@@ -1596,10 +1589,7 @@ void GDXGauntletLayer::updateSearchButtonState() {
 
 void GDXGauntletLayer::updateFavoriteToggleState() {
     if (m_favoriteToggle) {
-        auto sprite = createFavoriteToggleSprite(m_favoriteFilter);
-        if (sprite) {
-            m_favoriteToggle->setDisplayNode(sprite);
-        }
+        m_favoriteToggle->setToggled(m_favoriteFilter);
         // favorites only exist for online gauntlets
         m_favoriteToggle->setVisible(!m_localMode);
     }
@@ -1610,10 +1600,7 @@ void GDXGauntletLayer::updateFavoriteToggleState() {
 
 void GDXGauntletLayer::updateRecentToggleState() {
     if (m_recentToggle) {
-        auto sprite = createRecentToggleSprite(m_recentFilter);
-        if (sprite) {
-            m_recentToggle->setDisplayNode(sprite);
-        }
+        m_recentToggle->setToggled(m_recentFilter);
         m_recentToggle->setVisible(!m_localMode);
     }
 }

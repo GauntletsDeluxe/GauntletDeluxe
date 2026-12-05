@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <unordered_map>
 #include "../include/GDXConstant.hpp"
+#include <Geode/ui/ProcessPopup.hpp>
 #include <Geode/Geode.hpp>
 #include <asp/fs.hpp>
 #include <arc/runtime/Runtime.hpp>
@@ -78,6 +79,10 @@ void GDXAddGauntletPopup::configureLevelCell(LevelCell* cell, int reward) {
         removePos = viewBtn->getPosition();
         viewBtn->removeFromParent();
     }
+
+    // if (auto indexLabel = typeinfo_cast<CCLabelBMFont*>(cell->getChildByID("level-index"))) {
+    //     indexLabel->setString(numToString(cell->getTag() + 1).c_str());
+    // }
 
     if (cell->m_backgroundLayer) {
         if (!m_localMode) {
@@ -170,6 +175,7 @@ void GDXAddGauntletPopup::refreshLevelList() {
     }
 
     m_levelList->updateLayout(true);
+    updateLevelIndexLabels();
 }
 
 GDXAddGauntletPopup* GDXAddGauntletPopup::create(GDXGauntletManagePopup* owner, bool localMode) {
@@ -269,6 +275,7 @@ bool GDXAddGauntletPopup::init() {
     m_levelInput->setZOrder(2);
     m_levelInput->setLabel("Level ID");
     m_levelInput->getCaptionLabel()->setFont("goldFont.fnt");
+    m_levelInput->getCaptionLabel()->setScale(0.4f);
     m_mainLayer->addChildAtPosition(m_levelInput, m_localMode ? Anchor::Left : Anchor::Bottom, {static_cast<float>(m_localMode ? 155 : 10), static_cast<float>(m_localMode ? 80 : 15)}, false);
 
     if (!m_localMode) {
@@ -276,6 +283,7 @@ bool GDXAddGauntletPopup::init() {
         m_levelRewardInput->setCommonFilter(CommonFilter::Int);
         m_levelRewardInput->setLabel("Level Reward");
         m_levelRewardInput->getCaptionLabel()->setFont("goldFont.fnt");
+        m_levelRewardInput->getCaptionLabel()->setScale(0.4f);
         m_levelRewardInput->setZOrder(2);
         m_mainLayer->addChildAtPosition(m_levelRewardInput, Anchor::Bottom, {160, 15});
     }
@@ -299,17 +307,19 @@ bool GDXAddGauntletPopup::init() {
 
     // featured toggle
 
-    auto featureSprite = CCSprite::createWithSpriteFrameName(m_isFeatured ? "GDX_checkBox.png"_spr : "GDX_emptyBox.png"_spr);
-    if (featureSprite) {
-        featureSprite->setScale(0.6f);
-    }
-    m_featureToggle = Button::createWithNode(featureSprite, [this](Button* sender) { this->onToggleFeatured(sender); });
+    m_featureToggle = Toggler::createWithSpriteFrameNames(
+        "GDX_emptyBox.png"_spr,
+        "GDX_checkBox.png"_spr,
+        0.6f,
+        [this](Toggler* sender, bool) { this->onToggleFeatured(sender); }
+    );
+    m_featureToggle->setToggled(m_isFeatured);
     m_buttonMenu->addChildAtPosition(m_featureToggle, Anchor::TopRight, {-20.f, -20.f}, false);
     auto featuredLabel = Label::create("Set\nFeatured", "bigFont.fnt");
     featuredLabel->setAlignment(Label::Alignment::Right);
     featuredLabel->setAnchorPoint({1.f, 0.5f});
-    featuredLabel->setScale(0.3f);
-    m_featureToggle->addChildAtPosition(featuredLabel, Anchor::Left, {-5.f, 0.f}, false);
+    featuredLabel->setScale(0.35f);
+    m_mainLayer->addChildAtPosition(featuredLabel, Anchor::TopRight, {-35.f, -20.f}, false);
 
     auto listSize = CCSizeMake(356.f, 250.f);
     m_levelList = cue::ListNode::create(listSize);
@@ -613,12 +623,7 @@ void GDXAddGauntletPopup::updateFeatureToggleState() {
         return;
     }
 
-    auto sprite = CCSprite::createWithSpriteFrameName(m_isFeatured ? "GDX_checkBox.png"_spr : "GDX_emptyBox.png"_spr);
-    if (!sprite) {
-        return;
-    }
-    sprite->setScale(0.6f);
-    m_featureToggle->setDisplayNode(sprite);
+    m_featureToggle->setToggled(m_isFeatured);
 }
 
 void GDXAddGauntletPopup::loadLevelsFinished(cocos2d::CCArray* levels, char const* key, int type) {
@@ -666,6 +671,7 @@ void GDXAddGauntletPopup::loadLevelsFinished(cocos2d::CCArray* levels, char cons
             m_levelCells.push_back(cell);
             m_levelList->addCell(cell);
             m_levelList->getScrollLayer()->m_contentLayer->updateLayout(true);
+            updateLevelIndexLabels();
         }
         return;
     }
@@ -816,7 +822,7 @@ void GDXAddGauntletPopup::onDeleteLevel(CCObject* sender) {
         return;
     }
 
-    auto idx = static_cast<size_t>(it - m_levelCells.begin());
+    auto idx = static_cast<size_t>(it - m_levelCells.begin()); 
     m_levelCells.erase(it);
     if (idx < m_levels.size()) {
         m_levels.erase(m_levels.begin() + idx);
@@ -824,6 +830,21 @@ void GDXAddGauntletPopup::onDeleteLevel(CCObject* sender) {
 
     m_levelList->removeCell(idx);
     m_levelList->updateLayout(true);
+    updateLevelIndexLabels();
+}
+
+void GDXAddGauntletPopup::updateLevelIndexLabels() {
+    for (size_t i = 0; i < m_levelCells.size(); ++i) {
+        auto cell = m_levelCells[i];
+        if (!cell) continue;
+        cell->setTag(static_cast<int>(i));
+        auto indexLabel = typeinfo_cast<CCLabelBMFont*>(cell->getChildByIDRecursive("level-index"));
+        if (!indexLabel) {
+            log::warn("level-index label not found for cell {}", i);
+            continue;
+        }
+        indexLabel->setString(numToString(i + 1).c_str());
+    }
 }
 
 void GDXAddGauntletPopup::onMoveLevelUp(CCObject* sender) {
@@ -889,14 +910,14 @@ void GDXAddGauntletPopup::onSave(CCObject* sender) {
         return;
     }
 
-    auto upoup = UploadActionPopup::create(nullptr, "Adding Gauntlet...");
+    auto upoup = ProcessPopup::create("Adding Gauntlet...");
     upoup->show();
 
     auto name = m_nameInput->getString();
     auto description = m_descriptionInput->getString();
     auto reward = m_gauntletReward ? numFromString<int>(m_gauntletReward->getString()).unwrapOr(0) : 0;
     if (name.empty() || description.empty()) {
-        upoup->showFailMessage("Name and description cannot be empty.");
+        upoup->setFailure("Name and description cannot be empty.");
         return;
     }
 
@@ -1005,23 +1026,23 @@ void GDXAddGauntletPopup::onSave(CCObject* sender) {
             if (m_owner) {
                 m_owner->refreshList();
             }
-            upoup->showSuccessMessage(m_editMode ? "Gauntlet updated successfully!" : "Gauntlet added successfully!");
+            upoup->setSuccess(m_editMode ? "Gauntlet updated successfully!" : "Gauntlet added successfully!");
             m_unsaved = false;
             this->onClose(nullptr);
         } else {
-            upoup->showFailMessage("Failed to save local gauntlet.");
+            upoup->setFailure("Failed to save local gauntlet.");
         }
         return;
     }
 
     auto self = Ref<GDXAddGauntletPopup>(this);
-    auto upopupRef = Ref<UploadActionPopup>(upoup);
+    auto upopupRef = Ref<ProcessPopup>(upoup);
     m_addGauntletTask.spawn([self = std::move(self), upopupRef = std::move(upopupRef), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([self = std::move(self), upopupRef = std::move(upopupRef)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Authentication failed.");
+                if (upopupRef) upopupRef->setFailure("Authentication failed.");
             });
             co_return;
         }
@@ -1038,7 +1059,7 @@ void GDXAddGauntletPopup::onSave(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to add gauntlet.");
             co_await async::waitForMainThread([self = std::move(self), upopupRef = std::move(upopupRef), errMsg = std::move(errMsg)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -1055,7 +1076,7 @@ void GDXAddGauntletPopup::onSave(CCObject* sender) {
                     self->onClose(nullptr);
                 }
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showSuccessMessage(isEdit ? "Gauntlet updated successfully!" : "Gauntlet added successfully!");
+                if (upopupRef) upopupRef->setSuccess(isEdit ? "Gauntlet updated successfully!" : "Gauntlet added successfully!");
             });
         }
 

@@ -6,6 +6,7 @@
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/ui/Label.hpp>
 #include <Geode/ui/Button.hpp>
+#include <Geode/ui/Toggler.hpp>
 #include <Geode/binding/SelectArtDelegate.hpp>
 #include <cue/ListNode.hpp>
 #include <vector>
@@ -51,6 +52,7 @@ private:
     void onAddSprite(CCObject* sender);
     void updateLocalSpriteNameLabel();
     void refreshLevelList();
+    void updateLevelIndexLabels();
     void applyEditMode();
     void updateBgIcon();
     void updateFeatureToggleState();
@@ -82,7 +84,7 @@ private:
     cocos2d::ccColor3B m_selectedColor = {255, 255, 255};
     cocos2d::CCSprite* m_colorSpr = nullptr;
     ColorPickPopup* m_colorPopup = nullptr;
-    Button* m_featureToggle = nullptr;
+    Toggler* m_featureToggle = nullptr;
     bool m_isFeatured = false;
     std::vector<LevelRewardEntry> m_levels;
     std::vector<LevelCell*> m_levelCells;

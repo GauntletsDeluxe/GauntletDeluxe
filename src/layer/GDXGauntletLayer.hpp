@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/binding/SetTextPopupDelegate.hpp>
 #include <Geode/ui/Button.hpp>
+#include <Geode/ui/Toggler.hpp>
 #include <Geode/ui/Label.hpp>
 #include <asp/fs.hpp>
 #include <unordered_set>
@@ -85,9 +86,9 @@ private:
     Button* m_discordBtn = nullptr;
     Button* m_tagFilterBtn = nullptr;
     Button* m_searchBtn = nullptr;
-    Button* m_recentToggle = nullptr;
-    Button* m_localToggle = nullptr;
-    Button* m_favoriteToggle = nullptr;
+    Toggler* m_recentToggle = nullptr;
+    Toggler* m_localToggle = nullptr;
+    Toggler* m_favoriteToggle = nullptr;
     bool m_favoriteFilter = false;
     bool m_onlineLoaded = false; // the online request has answered, so an empty list really is empty
     matjson::Value m_fetchedGauntlets;

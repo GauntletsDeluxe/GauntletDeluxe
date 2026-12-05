@@ -9,7 +9,7 @@
 #include <Geode/binding/ButtonSprite.hpp>
 #include <Geode/ui/Label.hpp>
 #include <Geode/binding/MultilineBitmapFont.hpp>
-#include <Geode/binding/UploadActionPopup.hpp>
+#include <Geode/ui/ProcessPopup.hpp>
 #include <Geode/ui/LoadingSpinner.hpp>
 #include <Geode/ui/LazySprite.hpp>
 #include <Geode/utils/web.hpp>
@@ -651,16 +651,16 @@ void GDXGauntletManagePopup::deleteGauntletAtIndex(int index) {
     body["argonToken"] = "";
     body["gauntletIndex"] = index;
 
-    auto upopup = UploadActionPopup::create(nullptr, "Deleting Gauntlet...");
+    auto upopup = ProcessPopup::create("Deleting Gauntlet...");
     upopup->show();
     auto self = Ref<GDXGauntletManagePopup>(this);
-    auto upopupRef = Ref<UploadActionPopup>(upopup);
+    auto upopupRef = Ref<ProcessPopup>(upopup);
     m_deleteGauntletTask.spawn([self = std::move(self), upopupRef = std::move(upopupRef), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([self = std::move(self), upopupRef = std::move(upopupRef)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Authentication failed.");
+                if (upopupRef) upopupRef->setFailure("Authentication failed.");
             });
             co_return;
         }
@@ -677,7 +677,7 @@ void GDXGauntletManagePopup::deleteGauntletAtIndex(int index) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to delete gauntlet.");
             co_await async::waitForMainThread([self = std::move(self), upopupRef = std::move(upopupRef), errMsg = std::move(errMsg)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -685,7 +685,7 @@ void GDXGauntletManagePopup::deleteGauntletAtIndex(int index) {
         co_await async::waitForMainThread([self = std::move(self), upopupRef = std::move(upopupRef)] {
             if (self) self->refreshList();
             if (!upopupRef) return;
-            if (upopupRef) upopupRef->showSuccessMessage("Gauntlet deleted successfully.");
+            if (upopupRef) upopupRef->setSuccess("Gauntlet deleted successfully.");
         });
         co_return; }, []() {});
 }

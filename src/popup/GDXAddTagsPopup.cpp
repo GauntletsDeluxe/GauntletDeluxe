@@ -7,7 +7,7 @@
 #include <Geode/ui/ColorPickPopup.hpp>
 #include <Geode/binding/ButtonSprite.hpp>
 #include <Geode/ui/Label.hpp>
-#include <Geode/binding/UploadActionPopup.hpp>
+#include <Geode/ui/ProcessPopup.hpp>
 #include <Geode/utils/web.hpp>
 #include <dankmeme.argon/argon.hpp>
 
@@ -141,17 +141,17 @@ void GDXAddTagsPopup::onSubmit(CCObject* sender) {
         body["index"] = m_editTag["index"].asInt().unwrapOr(m_editIndex);
     }
 
-    auto upopup = UploadActionPopup::create(nullptr, m_editIndex >= 0 ? "Updating tag..." : "Adding tag...");
+    auto upopup = ProcessPopup::create(m_editIndex >= 0 ? "Updating tag..." : "Adding tag...");
     upopup->show();
 
     auto self = Ref<GDXAddTagsPopup>(this);
-    auto upopupRef = Ref<UploadActionPopup>(upopup);
+    auto upopupRef = Ref<ProcessPopup>(upopup);
     m_requestTask.spawn([self = std::move(self), upopupRef = std::move(upopupRef), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Authentication failed.");
+                if (upopupRef) upopupRef->setFailure("Authentication failed.");
             });
             co_return;
         }
@@ -166,7 +166,7 @@ void GDXAddTagsPopup::onSubmit(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Request failed.");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -175,7 +175,7 @@ void GDXAddTagsPopup::onSubmit(CCObject* sender) {
         if (!jsonResult) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Failed to parse response.");
+                if (upopupRef) upopupRef->setFailure("Failed to parse response.");
             });
             co_return;
         }
@@ -185,7 +185,7 @@ void GDXAddTagsPopup::onSubmit(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Request was not successful.");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -193,7 +193,7 @@ void GDXAddTagsPopup::onSubmit(CCObject* sender) {
         co_await async::waitForMainThread([self = std::move(self), upopupRef = std::move(upopupRef)] {
             if (self) {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showSuccessMessage(self->m_editIndex >= 0 ? "Tag updated." : "Tag added.");
+                if (upopupRef) upopupRef->setSuccess(self->m_editIndex >= 0 ? "Tag updated." : "Tag added.");
                 if (self->m_parent) {
                     self->m_parent->refreshTags();
                 }

@@ -2,6 +2,7 @@
 #include "GDXAddTagsPopup.hpp"
 #include "../include/GDXConstant.hpp"
 #include "Geode/ui/Layout.hpp"
+#include <Geode/ui/ProcessPopup.hpp>
 #include <Geode/ui/General.hpp>
 #include <Geode/ui/Button.hpp>
 #include <Geode/ui/TextInput.hpp>
@@ -383,16 +384,16 @@ void GDXManageTagsPopup::deleteTagAtIndex(int index) {
     body["argonToken"] = "";
     body["index"] = tag["index"].asInt().unwrapOr(index);
 
-    auto upopup = UploadActionPopup::create(nullptr, "Deleting tag...");
+    auto upopup = ProcessPopup::create("Deleting tag...");
     upopup->show();
     auto self = Ref<GDXManageTagsPopup>(this);
-    auto upopupRef = Ref<UploadActionPopup>(upopup);
+    auto upopupRef = Ref<ProcessPopup>(upopup);
     m_deleteTagTask.spawn([self = std::move(self), upopupRef = std::move(upopupRef), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Authentication failed.");
+                if (upopupRef) upopupRef->setFailure("Authentication failed.");
             });
             co_return;
         }
@@ -407,7 +408,7 @@ void GDXManageTagsPopup::deleteTagAtIndex(int index) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to delete tag.");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -416,7 +417,7 @@ void GDXManageTagsPopup::deleteTagAtIndex(int index) {
         if (!jsonResult) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Failed to delete tag.");
+                if (upopupRef) upopupRef->setFailure("Failed to delete tag.");
             });
             co_return;
         }
@@ -426,14 +427,14 @@ void GDXManageTagsPopup::deleteTagAtIndex(int index) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to delete tag.");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
 
         co_await async::waitForMainThread([self = std::move(self), upopupRef = std::move(upopupRef)] {
             if (!upopupRef) return;
-            if (upopupRef) upopupRef->showSuccessMessage("Tag deleted successfully.");
+            if (upopupRef) upopupRef->setSuccess("Tag deleted successfully.");
             if (self) self->fetchTags();
         });
         co_return; }, []() {});

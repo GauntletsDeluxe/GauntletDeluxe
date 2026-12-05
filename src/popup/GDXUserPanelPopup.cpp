@@ -7,7 +7,7 @@
 #include <Geode/ui/Label.hpp>
 #include <Geode/ui/Toggler.hpp>
 #include "Geode/utils/general.hpp"
-#include <Geode/binding/UploadActionPopup.hpp>
+#include <Geode/ui/ProcessPopup.hpp>
 #include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
@@ -73,6 +73,7 @@ bool GDXUserPanelPopup::init() {
     m_accountIdInput->setLabel("Target Account ID");
     m_accountIdInput->setCommonFilter(CommonFilter::Int);
     m_accountIdInput->getCaptionLabel()->setFont("goldFont.fnt");
+    m_accountIdInput->getCaptionLabel()->setScale(0.4f);
     m_accountIdInput->setZOrder(2);
     m_mainLayer->addChildAtPosition(m_accountIdInput, Anchor::TopRight, {-110.f, -60.f});
 
@@ -89,6 +90,7 @@ bool GDXUserPanelPopup::init() {
     m_usernameSearchInput = TextInput::create(kLeftColumnWidth - 10.f, "Username", "chatFont.fnt");
     m_usernameSearchInput->setLabel("Search Username");
     m_usernameSearchInput->getCaptionLabel()->setFont("goldFont.fnt");
+    m_usernameSearchInput->getCaptionLabel()->setScale(0.4f);
     m_usernameSearchInput->setCommonFilter(CommonFilter::Alphanumeric);
     m_usernameSearchInput->setMaxCharCount(20);
     m_usernameSearchInput->setZOrder(2);
@@ -205,7 +207,7 @@ void GDXUserPanelPopup::onExclude(CCObject* sender) {
         m_loadingSpinner->setVisible(true);
     }
 
-    auto upopup = UploadActionPopup::create(nullptr, "Updating user...");
+    auto upopup = ProcessPopup::create("Updating user...");
     upopup->show();
 
     auto accountData = argon::getGameAccountData();
@@ -217,13 +219,13 @@ void GDXUserPanelPopup::onExclude(CCObject* sender) {
     body["argonToken"] = "";             // Will be set later after fetching the token
 
     auto self = Ref<GDXUserPanelPopup>(this);
-    auto upopupRef = Ref<UploadActionPopup>(upopup);
+    auto upopupRef = Ref<ProcessPopup>(upopup);
     m_excludeTask.spawn([upopupRef = std::move(upopupRef), self = std::move(self), accountIdStr = std::move(accountIdStr), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Failed to get access.");
+                if (upopupRef) upopupRef->setFailure("Failed to get access.");
             });
             co_return;
         }
@@ -240,7 +242,7 @@ void GDXUserPanelPopup::onExclude(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to update exclusion status");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -250,7 +252,7 @@ void GDXUserPanelPopup::onExclude(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Invalid response");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -260,7 +262,7 @@ void GDXUserPanelPopup::onExclude(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to update user");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -277,7 +279,7 @@ void GDXUserPanelPopup::onExclude(CCObject* sender) {
             if (!upopupRef) return;
             if (upopupRef) {
                 std::string message = (self && self->m_isExcluded) ? "User excluded" : "User included";
-                upopupRef->showSuccessMessage(message);
+                upopupRef->setSuccess(message);
             }
         });
 
@@ -399,7 +401,7 @@ void GDXUserPanelPopup::onPromote(CCObject* sender) {
         m_loadingSpinner->setVisible(true);
     }
 
-    auto upopup = UploadActionPopup::create(nullptr, "Updating user...");
+    auto upopup = ProcessPopup::create("Updating user...");
     upopup->show();
 
     auto accountData = argon::getGameAccountData();
@@ -411,13 +413,13 @@ void GDXUserPanelPopup::onPromote(CCObject* sender) {
     body["argonToken"] = "";                   // Will be set later after fetching the token
 
     auto self = Ref<GDXUserPanelPopup>(this);
-    auto upopupRef = Ref<UploadActionPopup>(upopup);
+    auto upopupRef = Ref<ProcessPopup>(upopup);
     m_promoteTask.spawn([upopupRef = std::move(upopupRef), self = std::move(self), accountIdStr = std::move(accountIdStr), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Failed to get access.");
+                if (upopupRef) upopupRef->setFailure("Failed to get access.");
             });
             co_return;
         }
@@ -434,7 +436,7 @@ void GDXUserPanelPopup::onPromote(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to update contributor status");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -443,7 +445,7 @@ void GDXUserPanelPopup::onPromote(CCObject* sender) {
         if (!jsonResult) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Invalid response");
+                if (upopupRef) upopupRef->setFailure("Invalid response");
             });
             co_return;
         }
@@ -453,7 +455,7 @@ void GDXUserPanelPopup::onPromote(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to update user");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -470,7 +472,7 @@ void GDXUserPanelPopup::onPromote(CCObject* sender) {
             if (!upopupRef) return;
             if (upopupRef) {
                 std::string message = (self && self->m_isContributor) ? "User promoted to contributor" : "User demoted from contributor";
-                upopupRef->showSuccessMessage(message);
+                upopupRef->setSuccess(message);
             }
         });
 
@@ -488,7 +490,7 @@ void GDXUserPanelPopup::onPromoteMod(CCObject* sender) {
         m_loadingSpinner->setVisible(true);
     }
 
-    auto upopup = UploadActionPopup::create(nullptr, "Updating user...");
+    auto upopup = ProcessPopup::create("Updating user...");
     upopup->show();
 
     auto accountData = argon::getGameAccountData();
@@ -500,13 +502,13 @@ void GDXUserPanelPopup::onPromoteMod(CCObject* sender) {
     body["argonToken"] = "";                         // Will be set later after fetching the token
 
     auto self = Ref<GDXUserPanelPopup>(this);
-    auto upopupRef = Ref<UploadActionPopup>(upopup);
+    auto upopupRef = Ref<ProcessPopup>(upopup);
     m_promoteModTask.spawn([upopupRef = std::move(upopupRef), self = std::move(self), accountIdStr = std::move(accountIdStr), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Failed to get access.");
+                if (upopupRef) upopupRef->setFailure("Failed to get access.");
             });
             co_return;
         }
@@ -523,7 +525,7 @@ void GDXUserPanelPopup::onPromoteMod(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to update leaderboard mod status");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -532,7 +534,7 @@ void GDXUserPanelPopup::onPromoteMod(CCObject* sender) {
         if (!jsonResult) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage("Invalid response");
+                if (upopupRef) upopupRef->setFailure("Invalid response");
             });
             co_return;
         }
@@ -542,7 +544,7 @@ void GDXUserPanelPopup::onPromoteMod(CCObject* sender) {
             auto errMsg = gdx::getResponseMessage(response, "Failed to update user");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self), errMsg = std::move(errMsg)]() {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->showFailMessage(errMsg);
+                if (upopupRef) upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -559,7 +561,7 @@ void GDXUserPanelPopup::onPromoteMod(CCObject* sender) {
             if (!upopupRef) return;
             if (upopupRef) {
                 std::string message = (self && self->m_isLeaderboardMod) ? "User promoted to Leaderboard Mod" : "User demoted from Leaderboard Mod";
-                upopupRef->showSuccessMessage(message);
+                upopupRef->setSuccess(message);
             }
         });
 

@@ -374,9 +374,11 @@ bool GDXGauntletLevelsLayer::init(CCArray* levels, const std::string& title, con
                 }
             }
         }
-        auto favoriteSprite = createFavoriteSprite(gdx::isFavoriteGauntlet(gauntletId()));
-        if (favoriteSprite) {
-            m_favoriteBtn = Button::createWithNode(favoriteSprite, [this](Button* sender) { this->onFavoriteItem(sender); });
+        auto favoriteOff = createFavoriteSprite(false);
+        auto favoriteOn = createFavoriteSprite(true);
+        if (favoriteOff && favoriteOn) {
+            m_favoriteBtn = Toggler::create(favoriteOff, favoriteOn, [this](Toggler* sender, bool) { this->onFavoriteItem(sender); });
+            m_favoriteBtn->setToggled(gdx::isFavoriteGauntlet(gauntletId()));
             if (m_favoriteBtn && bottomLeftMenu) {
                 m_favoriteBtn->setPosition({70.f, 25.f});
                 bottomLeftMenu->addChild(m_favoriteBtn);
@@ -436,9 +438,7 @@ int GDXGauntletLevelsLayer::gauntletId() const {
 void GDXGauntletLevelsLayer::onFavoriteItem(CCObject* sender) {
     bool nowFavorite = gdx::toggleFavoriteGauntlet(gauntletId());
     if (m_favoriteBtn) {
-        if (auto sprite = createFavoriteSprite(nowFavorite)) {
-            m_favoriteBtn->setDisplayNode(sprite);
-        }
+        m_favoriteBtn->setToggled(nowFavorite);
     }
     //Notification::create(nowFavorite ? "Added to favorites" : "Removed from favorites", NotificationIcon::Success)->show();
 }
