@@ -45,6 +45,7 @@ private:
     void onInfo(CCObject* sender);
     void onLeaderboard(CCObject* sender);
     void onManageGauntlets(CCObject* sender);
+    void requestManageAccess();
     void onRefreshGauntlets(CCObject* sender);
     void onToggleRecent(CCObject* sender);
     void onToggleFavorite(CCObject* sender);

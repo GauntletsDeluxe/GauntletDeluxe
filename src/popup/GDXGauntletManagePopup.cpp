@@ -131,6 +131,32 @@ bool GDXGauntletManagePopup::init() {
                         }); }, []() {});
                 });
             actionMenu->addChild(argonBtn);
+
+            auto unlinkArgonBtn = Button::createWithNode(
+                ButtonSprite::create("Unlink Discord", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_06.png"),
+                [this](Button* sender) {
+                    createQuickPopup(
+                        "Unlink Discord",
+                        "Are you sure you want to <cr>unlink</c> your Discord account from Argon?",
+                        "No", "Yes",
+                        [this](FLAlertLayer*, bool yes) {
+                            if (!yes) return;
+                            m_manageAssetsTask.spawn([selfW = WeakRef(this)]() -> arc::Future<> {
+                                auto result = co_await argon::discord::unlink();
+                                if (!result) {
+                                    co_await async::waitForMainThread([] {
+                                        Notification::create("Failed to unlink Discord", NotificationIcon::Error)->show();
+                                    });
+                                    co_return;
+                                }
+                                co_await async::waitForMainThread([selfW] {
+                                    Notification::create("Successfully unlinked Discord!", NotificationIcon::Success)->show();
+                                    if (auto self = selfW.lock()) self->onClose(nullptr);
+                                });
+                                co_return; }, []() {});
+                        });
+                });
+            actionMenu->addChild(unlinkArgonBtn);
         }
     }
 

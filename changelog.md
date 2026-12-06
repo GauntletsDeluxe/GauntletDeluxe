@@ -6,6 +6,7 @@
 - Replaced `UploadActionPopup` with `geode::ProcessPopup`
 - Fixed togglers to use the Geode toggler system
 - Added level position on the add gauntlet popup
+- Added Argon Discord Linking for Managers/Staff
 
 ## v1.1.1
 

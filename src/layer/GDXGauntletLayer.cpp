@@ -1,4 +1,5 @@
 #include "GDXGauntletLayer.hpp"
+#include <arc/time/Sleep.hpp>
 #include "GDXGauntletLevelsLayer.hpp"
 #include "GDXLeaderboardLayer.hpp"
 #include "GDXScrollLayer.hpp"
@@ -22,6 +23,7 @@
 #include "Geode/ui/BasedButtonSprite.hpp"
 #include "Geode/ui/Layout.hpp"
 #include "Geode/ui/NineSlice.hpp"
+#include <arc/time/Sleep.hpp>
 #include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
@@ -265,6 +267,63 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
         return;
     }
 
+    auto popup = ProcessPopup::create("Checking Discord Link State...");
+    popup->show();
+
+    m_syncAccountTask.spawn([selfW = WeakRef(this), popupW = WeakRef<ProcessPopup>(popup)]() mutable -> arc::Future<> {
+        auto fail = [popupW](std::string msg) -> arc::Future<> {
+            co_await async::waitForMainThread([popupW, msg = std::move(msg)] {
+                if (auto p = popupW.lock()) p->setFailure(msg);
+            });
+        };
+        auto proceed = [selfW, popupW]() -> arc::Future<> {
+            co_await async::waitForMainThread([selfW, popupW] {
+                if (auto p = popupW.lock()) static_cast<Popup*>(p.data())->onClose(nullptr);
+                if (auto self = selfW.lock()) self->requestManageAccess();
+            });
+        };
+        auto popupOpen = std::make_shared<std::atomic_bool>(true);
+
+        auto state = co_await argon::discord::getLinkState();
+        if (!state) {
+            co_await fail("Failed to check Discord link state.");
+            co_return;
+        }
+        if (state.unwrap()) {
+            co_await proceed();
+            co_return;
+        }
+
+        auto link = co_await argon::discord::link();
+        if (!link) {
+            co_await fail("Failed to start Discord linking.");
+            co_return;
+        }
+        auto url = std::move(link).unwrap();
+        co_await async::waitForMainThread([url] {
+            geode::utils::web::openLinkInBrowser(url);
+        });
+
+        // poll until the user authorizes in the browser (up to 3 minutes)
+        for (int i = 0; i < 90; i++) {
+            co_await arc::sleep(asp::time::Duration::fromMillis(2000));
+            co_await async::waitForMainThread([popupW, popupOpen] {
+                auto p = popupW.lock();
+                *popupOpen = p && p->getParent();
+            });
+            if (!*popupOpen) co_return; // popup was closed
+            auto check = co_await argon::discord::getLinkState();
+            if (check && check.unwrap()) {
+                co_await proceed();
+                co_return;
+            }
+        }
+
+        co_await fail("Discord linking timed out.");
+        co_return; }, []() {});
+}
+
+void GDXGauntletLayer::requestManageAccess() {
     auto upopup = ProcessPopup::create("Getting access...");
     upopup->show();
 
