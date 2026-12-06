@@ -7,6 +7,7 @@
 - Fixed togglers to use the Geode toggler system
 - Added level position on the add gauntlet popup
 - Added Argon Discord Linking for Managers/Staff
+- Added Basic Instructions on submitting a gauntlet
 
 ## v1.1.1
 

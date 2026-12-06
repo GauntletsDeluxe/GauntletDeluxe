@@ -300,8 +300,9 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
             co_return;
         }
         auto url = std::move(link).unwrap();
-        co_await async::waitForMainThread([url] {
+        co_await async::waitForMainThread([url, popupW] {
             geode::utils::web::openLinkInBrowser(url);
+            if (auto p = popupW.lock()) p->updateMessage("Waiting for Discord authorization...");
         });
 
         // poll until the user authorizes in the browser (up to 3 minutes)
@@ -321,6 +322,16 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
 
         co_await fail("Discord linking timed out.");
         co_return; }, []() {});
+}
+
+static void showNoPermissionPopup(ProcessPopup* popup) {
+    if (popup) static_cast<Popup*>(popup)->onClose(nullptr);
+    MDPopup::create(
+        "Want to add your own Gauntlet?",
+        "Join our <cp>Discord</c> server, and <cr>follow the steps</c> <cj>[here](https://discord.com/channels/1502597533803876412/1526471792871346196)</c>\n"
+        "You can also add your own <cg>local gauntlet</c> that only you can see and play by clicking the 'Local' button and click the 'Edit' button.\n\n",
+        "OK")
+        ->show();
 }
 
 void GDXGauntletLayer::requestManageAccess() {
@@ -354,7 +365,11 @@ void GDXGauntletLayer::requestManageAccess() {
             auto errMsg = gdx::getResponseMessage(response, "Failed to get access.");
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), errMsg = std::move(errMsg)] {
                 if (!upopupRef) return;
-                if (upopupRef) upopupRef->setFailure(errMsg);
+                if (errMsg == "No Permission") {
+                    showNoPermissionPopup(upopupRef);
+                    return;
+                }
+                upopupRef->setFailure(errMsg);
             });
             co_return;
         }
@@ -388,10 +403,13 @@ void GDXGauntletLayer::requestManageAccess() {
         Mod::get()->setSavedValue("isLeaderboardMod", isLeaderboardMod);
 
         if (!isManager && !isContributor && !isLeaderboardMod) {
-            auto errMsg = gdx::getResponseMessage(response, "Permissions Denied");
-            co_await async::waitForMainThread([upopupRef = std::move(upopupRef), errMsg = std::move(errMsg)] {
-                if (!upopupRef) return;
-                if (upopupRef) upopupRef->setFailure(errMsg);
+            // auto errMsg = gdx::getResponseMessage(response, "Permissions Denied");
+            // co_await async::waitForMainThread([upopupRef = std::move(upopupRef), errMsg = std::move(errMsg)] {
+            //     if (!upopupRef) return;
+            //     if (upopupRef) upopupRef->setFailure(errMsg);
+            // });
+            co_await async::waitForMainThread([upopupRef = std::move(upopupRef)] {
+                showNoPermissionPopup(upopupRef);
             });
             co_return;
         }
