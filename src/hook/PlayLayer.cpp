@@ -6,75 +6,14 @@
 #include <dankmeme.argon/argon.hpp>
 #include <arc/runtime/Runtime.hpp>
 #include "../include/GDXConstant.hpp"
+#include "../include/GDXAntiCheat.hpp"
 #include <arcticwoof.currency-reward-api/API.hpp>
 
 using namespace geode::prelude;
 using namespace gdx;
 using namespace arcticwoof::currency;
 
-// the player moves roughly 311.58 units per second at 1x speed
-static constexpr double X_UNITS_PER_SECOND = 311.58;
-
-struct CompletionStats {
-    int levelId = 0;
-    int attempts = 0;
-    int time = 0;
-    int jumps = 0;
-    bool isPlatformer = false;
-    bool isAuto = false;
-    int levelLength = 0;
-    int totalAttempts = 0;
-    int totalJumps = 0;
-    float endXPosition = 0.f;
-};
-
-// lower bound (in seconds) of the official level length categories
-static int minimumSecondsForLength(int levelLength) {
-    switch (levelLength) {
-        case 0: return 10;  // tiny
-        case 1: return 30;  // short
-        case 2: return 60;  // medium
-        case 3: return 120; // long
-        case 4: return 120; // xl
-        default: return 0;  // platformer / unknown
-    }
-}
-
-// compares the reported stats against the level's own stats and length.
-// returns an empty string when everything looks fine
-static std::string buildFlagReason(CompletionStats const& stats) {
-    std::vector<std::string> reasons;
-
-    if (stats.attempts <= 0) reasons.push_back("attempts<=0");
-    if (stats.time <= 0) reasons.push_back("time<=0");
-    if (!stats.isPlatformer && !stats.isAuto && stats.jumps == 0 && stats.time > 5) {
-        reasons.push_back("no jumps");
-    }
-    if (stats.totalAttempts > 0 && stats.attempts > stats.totalAttempts) {
-        reasons.push_back(fmt::format("attempts {} > level total {}", stats.attempts, stats.totalAttempts));
-    }
-    if (stats.totalJumps > 0 && stats.jumps > stats.totalJumps) {
-        reasons.push_back(fmt::format("jumps {} > level total {}", stats.jumps, stats.totalJumps));
-    }
-
-    if (!stats.isPlatformer) {
-        // stay very lenient, this should only catch physically impossible times
-        double floorSeconds = static_cast<double>(minimumSecondsForLength(stats.levelLength)) * 0.5;
-        if (stats.endXPosition > 0.f) {
-            floorSeconds = std::max(floorSeconds, static_cast<double>(stats.endXPosition) / X_UNITS_PER_SECOND * 0.15);
-        }
-        if (floorSeconds > 0.0 && stats.time < floorSeconds) {
-            reasons.push_back(fmt::format("time {}s below expected {:.0f}s", stats.time, floorSeconds));
-        }
-    }
-
-    std::string out;
-    for (auto const& reason : reasons) {
-        if (!out.empty()) out += "; ";
-        out += reason;
-    }
-    return out;
-}
+using CompletionStats = GDXAntiCheat::Stats;
 
 class $modify(GDXPlayLayer, PlayLayer) {
     struct Fields {
@@ -85,7 +24,27 @@ class $modify(GDXPlayLayer, PlayLayer) {
         int m_pendingLevelPoints = 0;
         int m_pendingLevelId = 0;
         int m_pollTicks = 0;
+        bool m_antiCheatEnabled = false;
     };
+
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        if (!PlayLayer::init(level, dontCreateObjects)) return false;
+
+        int levelId = level ? static_cast<int>(level->m_levelID) : 0;
+        if (levelId && gdx::isPlayingGauntletLevel(levelId) && !gdx::isLocalPlayingGauntletLevel(levelId)) {
+            GDXAntiCheat::enableQOLModAntiCheat();
+            m_fields->m_antiCheatEnabled = true;
+        }
+        return true;
+    }
+
+    void onQuit() {
+        if (m_fields->m_antiCheatEnabled) {
+            GDXAntiCheat::disableQOLModAntiCheat();
+            m_fields->m_antiCheatEnabled = false;
+        }
+        PlayLayer::onQuit();
+    }
 
     void levelComplete() {
         auto stats = this->collectCompletionStats();
@@ -129,8 +88,9 @@ class $modify(GDXPlayLayer, PlayLayer) {
     void submitCompletion(CompletionStats stats) {
         auto accountData = argon::getGameAccountData();
         auto url = std::string(gdx::baseApiUrl()) + "/completeLevel";
-        auto flagReason = buildFlagReason(stats);
-        if (!flagReason.empty()) {
+        bool flagged = GDXAntiCheat::isCheating(stats);
+        auto flagReason = GDXAntiCheat::getFlagReason(stats);
+        if (flagged) {
             log::info("gauntlet level {} completion flagged: {}", stats.levelId, flagReason);
         }
 
@@ -142,8 +102,7 @@ class $modify(GDXPlayLayer, PlayLayer) {
         body["time"] = stats.time;
         body["jumps"] = stats.jumps;
         body["isPlatformer"] = stats.isPlatformer;
-        // extra client side validation data, unknown fields are ignored by the server
-        body["flagged"] = !flagReason.empty();
+        body["flagged"] = flagged;
         body["flagReason"] = flagReason;
         body["levelLength"] = stats.levelLength;
         body["levelTotalAttempts"] = stats.totalAttempts;
