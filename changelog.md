@@ -5,10 +5,12 @@
 - Improved client side checks
 - Replaced `UploadActionPopup` with `geode::ProcessPopup`
 - Fixed togglers to use the Geode toggler system
+- Fixed race condition bug when user isn't logged in able to view the admin panel
 - Added level position on the add gauntlet popup
 - Added Argon Discord Linking for Managers/Staff
 - Added Basic Instructions on submitting a gauntlet
-- Tweaked UI for the Gauntlet Manager Popup
+- Refactored and Improved the entire Gauntlets Popup UI
+- Added a setting to open local gauntlets first instead of online
 
 ## v1.1.1
 

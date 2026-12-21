@@ -10,6 +10,7 @@
 #include <Geode/ui/Label.hpp>
 #include <Geode/ui/ProcessPopup.hpp>
 #include <Geode/utils/web.hpp>
+#include <cue/Colors.hpp>
 #include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
@@ -39,7 +40,7 @@ GDXAddTagsPopup* GDXAddTagsPopup::create(GDXManageTagsPopup* parent, const matjs
 }
 
 bool GDXAddTagsPopup::init() {
-    if (!Popup::init(280.f, 205.f)) {
+    if (!Popup::init(280.f, 205.f, "GJ_square02.png")) {
         return false;
     }
 
@@ -50,7 +51,7 @@ bool GDXAddTagsPopup::init() {
     constexpr float listWidth = 230.f;
     constexpr float rowHeight = 32.f;
     constexpr float descriptionHeight = 53.f;
-    m_optionsList = cue::ListNode::create({listWidth, rowHeight * 2.f + descriptionHeight});
+    m_optionsList = cue::ListNode::create({listWidth, rowHeight * 2.f + descriptionHeight}, cue::Brown, cue::ListBorderStyle::CommentsBlue);
     m_optionsList->setID("options-list");
     m_optionsList->getScrollLayer()->m_disableMovement = true;
     m_mainLayer->addChildAtPosition(m_optionsList, Anchor::Center, {0.f, 2.f});

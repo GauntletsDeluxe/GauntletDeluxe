@@ -85,6 +85,17 @@ namespace gdx {
         return Mod::get()->getSavedValue<bool>("isLeaderboardMod");
     }
 
+    inline bool hasAnyRole() {
+        return isManager() || isContributor() || isLeaderboardMod();
+    }
+
+    // only for hiding ui, the server checks permissions itself on every request
+    inline void setRoles(bool manager, bool contributor, bool leaderboardMod) {
+        Mod::get()->setSavedValue("isManager", manager);
+        Mod::get()->setSavedValue("isContributor", contributor);
+        Mod::get()->setSavedValue("isLeaderboardMod", leaderboardMod);
+    }
+
     inline extern const std::string featuredParticle = "30,2065,2,435,3,135,155,1,156,2,145,30a-1a3a0.3a1a90a90a0a0a70a100a0a0a4a0a0a0a24a1a0a0a1a0a0.823529a0a0.227451a0a1a0a0a1a0a190a1a0a0.996078a0a0.980392a0a1a0a0.4a0a0.3a0a0a0a0a0a0a0a0a2a1a0a0a0a27a0a0a0a0a0a0a0a0a0a0a0a0a0a0;";
 
     inline bool g_isPlayingGauntletLevel = false;

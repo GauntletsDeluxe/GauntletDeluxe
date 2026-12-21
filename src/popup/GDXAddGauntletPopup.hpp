@@ -38,6 +38,8 @@ private:
         size_t index = 0;
     };
 
+    static constexpr size_t MAX_LEVELS = 5;
+
     bool init() override;
     void onClose(CCObject* sender) override;
     void onSave(CCObject* sender);
@@ -52,6 +54,8 @@ private:
     void onAddSprite(CCObject* sender);
     void updateLocalSpriteNameLabel();
     void refreshLevelList();
+    void createAddLevelCell();
+    void showTab(bool settings);
     void updateLevelIndexLabels();
     void applyEditMode();
     void updateBgIcon();
@@ -66,7 +70,6 @@ private:
 
     GDXGauntletManagePopup* m_owner = nullptr;
     int m_pendingLevelId = 0;
-    int m_pendingLevelReward = 0;
     bool m_searchingLevel = false;
     bool m_unsaved = true;
     std::string m_pendingSearchKey;
@@ -79,7 +82,11 @@ private:
     Button* m_bgIndexButton = nullptr;
     cocos2d::CCSprite* m_bgIconSpr = nullptr;
     TextInput* m_levelInput = nullptr;
-    TextInput* m_levelRewardInput = nullptr;
+    // last cell of the level list, kept so its text survives list refreshes
+    Ref<CCNode> m_addLevelCell;
+    Toggler* m_levelsTab = nullptr;
+    Toggler* m_settingsTab = nullptr;
+    Button* m_addSpriteBtn = nullptr;
     cue::ListNode* m_optionsList = nullptr;
     cue::ListNode* m_levelList = nullptr;
     cocos2d::ccColor3B m_selectedColor = {255, 255, 255};

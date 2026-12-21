@@ -1,6 +1,7 @@
 #include "GDXAddGauntletPopup.hpp"
 #include "GDXGauntletManagePopup.hpp"
 #include "GDXOptionsCell.hpp"
+#include <Geode/binding/InfoAlertButton.hpp>
 #include <algorithm>
 #include <unordered_map>
 #include "../include/GDXConstant.hpp"
@@ -152,11 +153,6 @@ void GDXAddGauntletPopup::refreshLevelList() {
         m_levelCells.resize(m_levels.size(), nullptr);
     }
 
-    if (m_levels.empty()) {
-        m_levelList->updateLayout(true);
-        return;
-    }
-
     for (size_t i = 0; i < m_levels.size(); ++i) {
         auto* cell = m_levelCells[i];
         if (cell) {
@@ -177,8 +173,41 @@ void GDXAddGauntletPopup::refreshLevelList() {
         m_levelList->addCell(spinnerCell);
     }
 
+    // takes the place of the missing levels, so the list never has to scroll
+    if (m_addLevelCell && m_levels.size() < MAX_LEVELS) {
+        m_levelList->addCell(m_addLevelCell);
+    }
+
     m_levelList->updateLayout(true);
     updateLevelIndexLabels();
+}
+
+void GDXAddGauntletPopup::createAddLevelCell() {
+    CCSize size = {356.f, 50.f};
+    m_addLevelCell = CCNode::create();
+    m_addLevelCell->setID("add-level-cell");
+    m_addLevelCell->setContentSize(size);
+
+    m_levelInput = TextInput::create(280.f, "Level ID", "bigFont.fnt");
+    m_levelInput->setCommonFilter(CommonFilter::Int);
+    m_levelInput->setPosition({155.f, size.height / 2.f});
+    m_addLevelCell->addChild(m_levelInput);
+
+    auto addBtn = Button::createWithSpriteFrameName("GJ_plusBtn_001.png", [this](Button* sender) { this->onAddLevel(sender); });
+    addBtn->setScale(34.f / addBtn->getContentHeight());
+    addBtn->setPosition({size.width - 30.f, size.height / 2.f});
+    m_addLevelCell->addChild(addBtn);
+}
+
+void GDXAddGauntletPopup::showTab(bool settings) {
+    m_levelsTab->setToggled(!settings);
+    m_settingsTab->setToggled(settings);
+    m_levelList->setVisible(!settings);
+    m_optionsList->setVisible(settings);
+    if (m_addSpriteBtn) {
+        m_addSpriteBtn->setVisible(settings);
+    }
+    m_settingsMenu->updateLayout();
 }
 
 GDXAddGauntletPopup* GDXAddGauntletPopup::create(GDXGauntletManagePopup* owner, bool localMode) {
@@ -210,17 +239,19 @@ GDXAddGauntletPopup* GDXAddGauntletPopup::create(GDXGauntletManagePopup* owner, 
 }
 
 bool GDXAddGauntletPopup::init() {
-    if (!Popup::init(530.f, 280.f)) {
+    if (!Popup::init(330.f, 280.f)) {
         return false;
     }
 
     this->setTitle(m_localMode ? "Add Local Gauntlet" : "Add New Gauntlet");
     addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
+    if (m_title) m_title->setPositionY(m_title->getPositionY() + 3.f);
 
-    constexpr float optionsWidth = 190.f;
+    // both tabs take up the same space
+    constexpr float optionsWidth = 285.f;
     m_optionsList = cue::ListNode::create({optionsWidth, 200.f});
     m_optionsList->setID("options-list");
-    m_mainLayer->addChildAtPosition(m_optionsList, Anchor::Left, {112.f, 0.f});
+    m_mainLayer->addChildAtPosition(m_optionsList, Anchor::Center, {0.f, -10.f});
 
     auto addOption = [this](char const* title, CCNode* control, float height = 32.f) {
         if (auto cell = GDXOptionsCell::create(title, control, {optionsWidth, height})) {
@@ -254,11 +285,6 @@ bool GDXAddGauntletPopup::init() {
         m_spriteByInput = addInput("Sprite By", "Account ID", CommonFilter::Int);
     }
 
-    m_levelInput = addInput("Level ID", "Level ID", CommonFilter::Int);
-    if (!m_localMode) {
-        m_levelRewardInput = addInput("Level Reward", "Level Reward", CommonFilter::Int);
-    }
-
     m_bgIndex = 14;
     m_bgIconSpr = CCSprite::createWithSpriteFrameName(getBgIconSpriteName(m_bgIndex).c_str());
     limitNodeSize(m_bgIconSpr, OPTION_ICON_SIZE, 1.f, 0.1f);
@@ -281,8 +307,7 @@ bool GDXAddGauntletPopup::init() {
         "GDX_emptyBox.png"_spr,
         "GDX_checkBox.png"_spr,
         0.6f,
-        [this](Toggler* sender, bool) { this->onToggleFeatured(sender); }
-    );
+        [this](Toggler* sender, bool) { this->onToggleFeatured(sender); });
     m_featureToggle->setToggled(m_isFeatured);
     addButton("Featured", m_featureToggle);
 
@@ -305,27 +330,21 @@ bool GDXAddGauntletPopup::init() {
             ->setAxisReverse(true)
             ->setAxisAlignment(AxisAlignment::End)
             ->setAutoGrowAxis(listSize.height));
-    m_mainLayer->addChildAtPosition(m_levelList, Anchor::Right, {-160.f, 0.f});
+    m_mainLayer->addChildAtPosition(m_levelList, Anchor::Center, {0.f, -10.f});
     m_levelList->getScrollLayer()->m_disableMovement = true;
+    createAddLevelCell();
     refreshLevelList();
-
-    auto addLevelBtn = Button::createWithNode(
-        ButtonSprite::create("Add Level", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_05.png"),
-        [this](Button* sender) { this->onAddLevel(sender); });
 
     auto saveBtn = Button::createWithNode(
         ButtonSprite::create("Save", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_01.png"),
         [this](Button* sender) { this->onSave(sender); });
 
     m_settingsMenu = CCMenu::create();
-    m_settingsMenu->addChild(addLevelBtn);
     if (m_localMode) {
-        auto addSpriteBtn = Button::createWithNode(
+        m_addSpriteBtn = Button::createWithNode(
             ButtonSprite::create("Add Sprite", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_05.png"),
             [this](Button* sender) { this->onAddSprite(sender); });
-        if (addSpriteBtn) {
-            m_settingsMenu->addChild(addSpriteBtn);
-        }
+        m_settingsMenu->addChild(m_addSpriteBtn);
     }
     m_settingsMenu->addChild(saveBtn);
 
@@ -334,10 +353,42 @@ bool GDXAddGauntletPopup::init() {
             ->setAxisAlignment(AxisAlignment::Center));
     m_settingsMenu->ignoreAnchorPointForPosition(false);
     m_settingsMenu->setAnchorPoint({0.5f, 0.5f});
-    m_settingsMenu->setContentSize({400.f, 40.f});
-    m_settingsMenu->setScale(0.8f);
+    m_settingsMenu->setContentSize({350.f, 40.f});
+    m_settingsMenu->setScale(0.65f);
     m_settingsMenu->updateLayout();
-    m_mainLayer->addChildAtPosition(m_settingsMenu, Anchor::Bottom, {0.f, 19.f}, false);
+    m_mainLayer->addChildAtPosition(m_settingsMenu, Anchor::Bottom, {0.f, 18.f}, false);
+
+    auto tabMenu = CCNode::create();
+    tabMenu->setID("tab-menu");
+    tabMenu->setScale(0.8f);
+    tabMenu->setAnchorPoint({0.5f, 0.f});
+    tabMenu->setContentSize({optionsWidth, 26.f});
+    tabMenu->setLayout(RowLayout::create()->setGap(8.f)->setAutoScale(false));
+    auto addTab = [this, tabMenu](char const* text, bool settings) {
+        auto tab = Toggler::create(
+            ButtonSprite::create(text, "goldFont.fnt", "GJ_button_04.png"),
+            ButtonSprite::create(text, "goldFont.fnt", "GJ_button_02.png"),
+            [this, settings](Toggler*, bool) { this->showTab(settings); });
+        tab->setScale(0.7f);
+        tabMenu->addChild(tab);
+        return tab;
+    };
+    m_levelsTab = addTab("Levels", false);
+    m_settingsTab = addTab("Settings", true);
+    tabMenu->updateLayout();
+    m_mainLayer->addChildAtPosition(tabMenu, Anchor::Center, {0.f, 93.f});
+    showTab(false);
+
+    if (m_localMode) {
+        auto infoBtn = InfoAlertButton::create("Local Gauntlets",
+            "<cg>Local gauntlets</c> are saved on <cy>your device</c> only.\n"
+            "<cl>1.</c> In <cy>Levels</c>, enter a <cg>Level ID</c> and press <cg>+</c> to add it, up to <cy>5 levels</c>.\n"
+            "<cl>2.</c> In <cy>Settings</c>, fill in the <cr>required</c> <cg>name</c> and <cg>description</c>. The background, color and featured options are <cb>optional</c>.\n"
+            "<cl>3.</c> Press <cg>Add Sprite</c> to use your own <cy>PNG</c> image (<cb>optional</c>).\n"
+            "<cl>4.</c> Press <cg>Save</c> to finish.",
+            .8f);
+        m_buttonMenu->addChildAtPosition(infoBtn, Anchor::TopRight, {-25.f, -25.f});
+    }
 
     return true;
 }
@@ -421,7 +472,7 @@ void GDXAddGauntletPopup::onAddLevel(CCObject* sender) {
         return;
     }
 
-    if (m_levels.size() >= 5) {
+    if (m_levels.size() >= MAX_LEVELS) {
         Notification::create("You may only add up to 5 levels.", NotificationIcon::Error)->show();
         return;
     }
@@ -433,21 +484,8 @@ void GDXAddGauntletPopup::onAddLevel(CCObject* sender) {
     }
 
     int levelId = numFromString<int>(levelValue).unwrapOr(0);
-    int levelReward = 0;
-    if (!m_localMode) {
-        if (!m_levelRewardInput) {
-            return;
-        }
-        auto rewardValue = m_levelRewardInput->getString();
-        if (rewardValue.empty()) {
-            return;
-        }
-        levelReward = numFromString<int>(rewardValue).unwrapOr(0);
-        if (levelReward < 0) {
-            return;
-        }
-    }
     if (levelId <= 0) {
+        Notification::create("Please enter a valid level ID.", NotificationIcon::Error)->show();
         return;
     }
 
@@ -457,7 +495,6 @@ void GDXAddGauntletPopup::onAddLevel(CCObject* sender) {
     }
 
     m_pendingLevelId = levelId;
-    m_pendingLevelReward = levelReward;
     m_searchingLevel = true;
 
     if (glm->m_levelManagerDelegate == this) {
@@ -627,19 +664,12 @@ void GDXAddGauntletPopup::loadLevelsFinished(cocos2d::CCArray* levels, char cons
             return;
         }
 
-        m_levels.push_back({m_pendingLevelId, level->m_levelName, level->m_creatorName, m_pendingLevelReward});
+        m_levels.push_back({m_pendingLevelId, level->m_levelName, level->m_creatorName, 0});
         m_levelInput->setString("");
-        if (m_levelRewardInput) {
-            m_levelRewardInput->setString("");
-        }
 
-        auto cell = createLevelCellFromLevel(level, m_pendingLevelReward);
-        if (cell) {
-            m_levelCells.push_back(cell);
-            m_levelList->addCell(cell);
-            m_levelList->getScrollLayer()->m_contentLayer->updateLayout(true);
-            updateLevelIndexLabels();
-        }
+        // the reward is set on the cell itself
+        m_levelCells.push_back(createLevelCellFromLevel(level, 0));
+        refreshLevelList();
         return;
     }
 
@@ -789,15 +819,13 @@ void GDXAddGauntletPopup::onDeleteLevel(CCObject* sender) {
         return;
     }
 
-    auto idx = static_cast<size_t>(it - m_levelCells.begin()); 
+    auto idx = static_cast<size_t>(it - m_levelCells.begin());
     m_levelCells.erase(it);
     if (idx < m_levels.size()) {
         m_levels.erase(m_levels.begin() + idx);
     }
 
-    m_levelList->removeCell(idx);
-    m_levelList->updateLayout(true);
-    updateLevelIndexLabels();
+    refreshLevelList();
 }
 
 void GDXAddGauntletPopup::updateLevelIndexLabels() {

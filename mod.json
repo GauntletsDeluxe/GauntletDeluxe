@@ -49,9 +49,15 @@
 		"online"
 	],
 	"settings": {
+		"openLocalByDefault": {
+			"type": "bool",
+			"name": "Open Local Gauntlets First",
+			"description": "Opens the Gauntlets Deluxe menu on your <cg>local gauntlets</c> instead of the <cl>online</c> ones. You can still switch between them in the menu.",
+			"default": false
+		},
 		"enableLocalServer":{
 			"type": "bool",
-			"name": "Use Local Server",
+			"name": "Development Mode",
 			"description": "For development only. <cy>If you unable to access the mod, disable this option to use the main server.</c> <cr>Only enable this if you are the developing the backend locally</c>",
 			"default": false
 		}

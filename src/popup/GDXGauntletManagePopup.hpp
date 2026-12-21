@@ -5,7 +5,9 @@
 #include <Geode/ui/Layout.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/ui/Label.hpp>
+#include <Geode/ui/Button.hpp>
 #include <cue/ListNode.hpp>
+#include <vector>
 
 using namespace geode::prelude;
 
@@ -18,7 +20,10 @@ public:
     void refreshList();
 
 private:
+    static constexpr int kActionsPerPage = 3;
+
     bool init() override;
+    void showActionPage(int page);
     void update(float dt) override;
     void onManageAssets(CCObject* sender);
     void onUserPanel(CCObject* sender);
@@ -36,6 +41,11 @@ private:
     void deleteGauntletAtIndex(int index);
     cocos2d::CCNode* createGauntletCell(const matjson::Value& gauntlet, int index);
     cue::ListNode* m_list = nullptr;
+    cocos2d::CCNode* m_actionList = nullptr;
+    std::vector<Button*> m_actionButtons;
+    Button* m_prevActionsBtn = nullptr;
+    Button* m_nextActionsBtn = nullptr;
+    int m_actionPage = 0;
     TextInput* m_searchInput = nullptr;
     Scrollbar* m_scrollbar = nullptr;
     Label* m_emptyLabel = nullptr;

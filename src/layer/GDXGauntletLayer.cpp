@@ -189,7 +189,12 @@ bool GDXGauntletLayer::init() {
     // gauntlet page container
     createGauntletPages(matjson::Value::array());
     fetchUserData();
-    fetchGauntlets();
+    if (Mod::get()->getSettingValue<bool>("openLocalByDefault")) {
+        // the online gauntlets are fetched once the player switches to them
+        onToggleLocalMode(nullptr);
+    } else {
+        fetchGauntlets();
+    }
 
     this->scheduleUpdate();
     this->setKeypadEnabled(true);
@@ -261,69 +266,6 @@ void GDXGauntletLayer::onInfo(CCObject* sender) {
         ->show();
 }
 
-void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
-    if (m_localMode) {
-        GDXGauntletManagePopup::create(true)->show();
-        return;
-    }
-
-    auto popup = ProcessPopup::create("Checking Discord Link State...");
-    popup->show();
-
-    m_syncAccountTask.spawn([selfW = gdx::mainThreadWeakRef(this), popupW = gdx::mainThreadWeakRef(popup)]() mutable -> arc::Future<> {
-        auto fail = [popupW](std::string msg) -> arc::Future<> {
-            co_await async::waitForMainThread([popupW, msg = std::move(msg)] {
-                if (auto p = popupW->lock()) p->setFailure(msg);
-            });
-        };
-        auto proceed = [selfW, popupW]() -> arc::Future<> {
-            co_await async::waitForMainThread([selfW, popupW] {
-                if (auto p = popupW->lock()) static_cast<Popup*>(p.data())->onClose(nullptr);
-                if (auto self = selfW->lock()) self->requestManageAccess();
-            });
-        };
-        auto popupOpen = std::make_shared<std::atomic_bool>(true);
-
-        auto state = co_await argon::discord::getLinkState();
-        if (!state) {
-            co_await fail("Failed to check Discord link state.");
-            co_return;
-        }
-        if (state.unwrap()) {
-            co_await proceed();
-            co_return;
-        }
-
-        auto link = co_await argon::discord::link();
-        if (!link) {
-            co_await fail("Failed to start Discord linking.");
-            co_return;
-        }
-        auto url = std::move(link).unwrap();
-        co_await async::waitForMainThread([url, popupW] {
-            geode::utils::web::openLinkInBrowser(url);
-            if (auto p = popupW->lock()) p->updateMessage("Waiting for Discord authorization...");
-        });
-
-        // poll until the user authorizes in the browser (up to 3 minutes)
-        for (int i = 0; i < 90; i++) {
-            co_await arc::sleep(asp::time::Duration::fromMillis(2000));
-            co_await async::waitForMainThread([popupW, popupOpen] {
-                auto p = popupW->lock();
-                *popupOpen = p && p->getParent();
-            });
-            if (!*popupOpen) co_return; // popup was closed
-            auto check = co_await argon::discord::getLinkState();
-            if (check && check.unwrap()) {
-                co_await proceed();
-                co_return;
-            }
-        }
-
-        co_await fail("Discord linking timed out.");
-        co_return; }, []() {});
-}
-
 static void showNoPermissionPopup(ProcessPopup* popup) {
     if (popup) static_cast<Popup*>(popup)->onClose(nullptr);
     MDPopup::create(
@@ -334,26 +276,51 @@ static void showNoPermissionPopup(ProcessPopup* popup) {
         ->show();
 }
 
-void GDXGauntletLayer::requestManageAccess() {
-    auto upopup = ProcessPopup::create("Getting access...");
-    upopup->show();
+void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
+    if (m_localMode) {
+        GDXGauntletManagePopup::create(true)->show();
+        return;
+    }
 
-    auto accountData = argon::getGameAccountData();
+    // never trust roles saved by an earlier check, only what the server says this time
+    gdx::setRoles(false, false, false);
+
+    auto popup = ProcessPopup::create("Checking permissions...");
+    popup->show();
+
+    auto accountId = argon::getGameAccountData().accountId;
     auto url = std::string(gdx::baseApiUrl()) + "/getAccess";
-    matjson::Value body = matjson::Value::object();
-    body["accountId"] = accountData.accountId;
 
-    auto upopupRef = gdx::mainThreadRef(upopup);
-    m_syncAccountTask.spawn([upopupRef = std::move(upopupRef), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
+    m_syncAccountTask.spawn([popupW = gdx::mainThreadWeakRef(popup), accountId, url = std::move(url)]() mutable -> arc::Future<> {
+        auto fail = [popupW](std::string msg) -> arc::Future<> {
+            co_await async::waitForMainThread([popupW, msg = std::move(msg)] {
+                if (auto p = popupW->lock()) p->setFailure(msg);
+            });
+        };
+        auto deny = [popupW]() -> arc::Future<> {
+            co_await async::waitForMainThread([popupW] {
+                if (auto p = popupW->lock(); p && p->getParent()) showNoPermissionPopup(p.data());
+            });
+        };
+        // closing the progress popup cancels, so the manager only opens if it is still there
+        auto openManager = [popupW]() -> arc::Future<> {
+            co_await async::waitForMainThread([popupW] {
+                auto p = popupW->lock();
+                if (!p || !p->getParent()) return;
+                static_cast<Popup*>(p.data())->onClose(nullptr);
+                if (auto manager = GDXGauntletManagePopup::create()) manager->show();
+            });
+        };
+
+        // step 1: permissions, nothing else happens without a role
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
-            co_await async::waitForMainThread([upopupRef = std::move(upopupRef)] {
-                if (!upopupRef) return;
-                if (upopupRef) upopupRef->setFailure("Authentication failed.");
-            });
+            co_await fail("Authentication failed.");
             co_return;
         }
 
+        matjson::Value body = matjson::Value::object();
+        body["accountId"] = accountId;
         body["argonToken"] = std::move(token);
         auto response = co_await utils::web::WebRequest()
                             .url(url)
@@ -361,67 +328,79 @@ void GDXGauntletLayer::requestManageAccess() {
                             .bodyJSON(body)
                             .post(url);
 
+        if (response.code() == 403) {
+            co_await deny();
+            co_return;
+        }
         if (response.error() || response.cancelled() || !response.ok()) {
-            auto errMsg = gdx::getResponseMessage(response, "Failed to get access.");
-            co_await async::waitForMainThread([upopupRef = std::move(upopupRef), errMsg = std::move(errMsg)] {
-                if (!upopupRef) return;
-                if (errMsg == "No Permission") {
-                    showNoPermissionPopup(upopupRef.get());
-                    return;
-                }
-                upopupRef->setFailure(errMsg);
-            });
+            co_await fail(gdx::getResponseMessage(response, "Failed to get access."));
             co_return;
         }
 
         auto jsonResult = response.json();
         if (!jsonResult) {
-            co_await async::waitForMainThread([upopupRef = std::move(upopupRef)] {
-                if (!upopupRef) return;
-                if (upopupRef) upopupRef->setFailure("Failed to get access.");
-            });
+            co_await fail("Failed to get access.");
             co_return;
         }
 
         auto result = std::move(jsonResult).unwrap();
-        bool success = result["success"].asBool().unwrapOr(false);
-        if (!result.isObject() || !success) {
-            co_await async::waitForMainThread([upopupRef = std::move(upopupRef)] {
-                if (!upopupRef) return;
-                if (upopupRef) upopupRef->setFailure("Failed to get access.");
-            });
+        if (!result.isObject() || !result["success"].asBool().unwrapOr(false)) {
+            co_await fail("Failed to get access.");
             co_return;
         }
 
-        // get those roles lol
-        bool isContributor = result["isContributor"].asBool().unwrapOr(false);
         bool isManager = result["isManager"].asBool().unwrapOr(false);
+        bool isContributor = result["isContributor"].asBool().unwrapOr(false);
         bool isLeaderboardMod = result["isLeaderboardMod"].asBool().unwrapOr(false);
-
-        Mod::get()->setSavedValue("isContributor", isContributor);
-        Mod::get()->setSavedValue("isManager", isManager);
-        Mod::get()->setSavedValue("isLeaderboardMod", isLeaderboardMod);
-
         if (!isManager && !isContributor && !isLeaderboardMod) {
-            // auto errMsg = gdx::getResponseMessage(response, "Permissions Denied");
-            // co_await async::waitForMainThread([upopupRef = std::move(upopupRef), errMsg = std::move(errMsg)] {
-            //     if (!upopupRef) return;
-            //     if (upopupRef) upopupRef->setFailure(errMsg);
-            // });
-            co_await async::waitForMainThread([upopupRef = std::move(upopupRef)] {
-                showNoPermissionPopup(upopupRef.get());
-            });
+            co_await deny();
             co_return;
         }
 
-        if (gdx::isManager() || gdx::isContributor() || gdx::isLeaderboardMod()) {
-            co_await async::waitForMainThread([upopupRef = std::move(upopupRef)]() {
-                if (!upopupRef) return;
-                static_cast<Popup*>(upopupRef.get())->onClose(nullptr);
-                GDXGauntletManagePopup::create()->show();
-            });
+        co_await async::waitForMainThread([popupW, isManager, isContributor, isLeaderboardMod] {
+            gdx::setRoles(isManager, isContributor, isLeaderboardMod);
+            if (auto p = popupW->lock()) p->updateMessage("Checking Discord Link State...");
+        });
+
+        // step 2: staff also need their Discord linked
+        auto state = co_await argon::discord::getLinkState();
+        if (!state) {
+            co_await fail("Failed to check Discord link state.");
+            co_return;
+        }
+        if (state.unwrap()) {
+            co_await openManager();
+            co_return;
         }
 
+        auto link = co_await argon::discord::link();
+        if (!link) {
+            co_await fail("Failed to start Discord linking.");
+            co_return;
+        }
+        auto linkUrl = std::move(link).unwrap();
+        co_await async::waitForMainThread([linkUrl, popupW] {
+            geode::utils::web::openLinkInBrowser(linkUrl);
+            if (auto p = popupW->lock()) p->updateMessage("Waiting for Discord authorization...");
+        });
+
+        // poll until the user authorizes in the browser (up to 3 minutes)
+        auto popupOpen = std::make_shared<std::atomic_bool>(true);
+        for (int i = 0; i < 90; i++) {
+            co_await arc::sleep(asp::time::Duration::fromMillis(2000));
+            co_await async::waitForMainThread([popupW, popupOpen] {
+                auto p = popupW->lock();
+                *popupOpen = p && p->getParent();
+            });
+            if (!*popupOpen) co_return; // popup was closed
+            auto check = co_await argon::discord::getLinkState();
+            if (check && check.unwrap()) {
+                co_await openManager();
+                co_return;
+            }
+        }
+
+        co_await fail("Discord linking timed out.");
         co_return; }, []() {});
 }
 

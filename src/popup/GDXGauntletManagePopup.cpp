@@ -25,6 +25,9 @@ GDXGauntletManagePopup* GDXGauntletManagePopup::create() {
 }
 
 GDXGauntletManagePopup* GDXGauntletManagePopup::create(bool localMode) {
+    // the online manager is staff only, the local one is for everyone
+    if (!localMode && !gdx::hasAnyRole()) return nullptr;
+
     auto ret = new GDXGauntletManagePopup();
     ret->m_localMode = localMode;
     if (ret && ret->init()) {
@@ -36,15 +39,15 @@ GDXGauntletManagePopup* GDXGauntletManagePopup::create(bool localMode) {
 }
 
 bool GDXGauntletManagePopup::init() {
-    if (!Popup::init(530.f, 280.f)) {
+    if (!Popup::init(400.f, 280.f)) {
         return false;
     }
 
     setTitle(m_localMode ? "Manage Local Gauntlets" : "Manage Gauntlets Deluxe");
-    m_title->setPositionX(m_title->getPositionX() + 60.f);
-    addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
+    addSideArt(m_buttonMenu, SideArt::Top, SideArtStyle::PopupGold, false);
+    addSideArt(m_buttonMenu, SideArt::BottomLeft, SideArtStyle::PopupGold, false);
 
-    auto listSize = CCSizeMake(356.f, 205.f);
+    auto listSize = CCSizeMake(356.f, 170.f);
     m_list = cue::ListNode::create(listSize);
     m_list->getScrollLayer()->m_contentLayer->setLayout(
         ColumnLayout::create()
@@ -52,30 +55,35 @@ bool GDXGauntletManagePopup::init() {
             ->setAxisReverse(true)
             ->setAxisAlignment(AxisAlignment::End)
             ->setAutoGrowAxis(0.f));
-    m_mainLayer->addChildAtPosition(m_list, Anchor::Center, {60.f, -20.f});
+    m_mainLayer->addChildAtPosition(m_list, Anchor::Bottom, {0.f, 97.f});
     m_scrollbar = Scrollbar::create(m_list->getScrollLayer());
     m_list->addChildAtPosition(m_scrollbar, Anchor::Right, {10.f, 0.f});
 
-    m_searchInput = TextInput::create(320.f, "Search gauntlets", "chatFont.fnt");
+    m_searchInput = TextInput::create(listSize.width, "Search gauntlets", "bigFont.fnt");
     if (m_searchInput) {
         m_searchInput->setAnchorPoint({0.5f, 1.f});
-        m_mainLayer->addChildAtPosition(m_searchInput, Anchor::Top, {60.f, -35.f});
+        m_mainLayer->addChildAtPosition(m_searchInput, Anchor::Top, {0.f, -67.f});
     }
 
     this->scheduleUpdate();
 
-    // one button per row, tall enough for all 6 so it never has to scroll
-    auto actionList = cue::ListNode::create({120.f, 240.f});
-    actionList->setID("action-list");
-    actionList->setCellHeight(40.f);
-    actionList->setJustify(cue::Justify::Center);
-    actionList->getScrollLayer()->m_disableMovement = true;
-    m_mainLayer->addChildAtPosition(actionList, Anchor::Left, {75.f, 0.f});
+    // the actions, one page of buttons at a time
+    m_actionList = CCNode::create();
+    m_actionList->setID("action-list");
+    m_actionList->setAnchorPoint({0.5f, 0.5f});
+    m_actionList->setContentSize({360.f, 30.f});
+    m_actionList->setScale(0.9f);
+    m_actionList->setLayout(RowLayout::create()
+            ->setGap(8.f)
+            ->setAxisAlignment(AxisAlignment::Center)
+            ->setAutoScale(false)
+            ->ignoreInvisibleChildren(true));
+    m_mainLayer->addChildAtPosition(m_actionList, Anchor::Top, {0.f, -47.f});
 
-    auto addAction = [actionList](Button* button) {
-        // keeps the pressed button inside its row
+    auto addAction = [this](Button* button) {
         button->setScaleMultiplier(1.1f);
-        actionList->addCell(button);
+        m_actionList->addChild(button);
+        m_actionButtons.push_back(button);
     };
 
     if (m_localMode) {
@@ -99,7 +107,7 @@ bool GDXGauntletManagePopup::init() {
 
         if (gdx::isLeaderboardMod()) {
             auto userBtn = Button::createWithNode(
-                ButtonSprite::create("User Panel", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_05.png"),
+                ButtonSprite::create("User Panel", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_04.png"),
                 [this](Button* sender) { this->onUserPanel(sender); });
             addAction(userBtn);
         }
@@ -107,12 +115,12 @@ bool GDXGauntletManagePopup::init() {
         // manager and contributor
         if (gdx::isManager() || gdx::isContributor()) {
             auto showTagsBtn = Button::createWithNode(
-                ButtonSprite::create("View Tags", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_05.png"),
+                ButtonSprite::create("View Tags", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_04.png"),
                 [this](Button* sender) { this->onShowTags(sender); });
             addAction(showTagsBtn);
 
             auto openManageBtn = Button::createWithNode(
-                ButtonSprite::create("Asset Manager", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_05.png"),
+                ButtonSprite::create("Image Manager", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_05.png"),
                 [this](Button* sender) { this->onManageAssets(sender); });
             addAction(openManageBtn);
         }
@@ -163,9 +171,38 @@ bool GDXGauntletManagePopup::init() {
         }
     }
 
+    // arrows on both sides, only needed when the buttons don't fit on one page
+    if (m_actionButtons.size() > kActionsPerPage) {
+        auto addArrow = [this](bool next) {
+            auto spr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+            spr->setFlipX(next);
+            spr->setScale(0.5f);
+            auto btn = Button::createWithNode(spr, [this, next](Button*) { this->showActionPage(m_actionPage + (next ? 1 : -1)); });
+            m_mainLayer->addChildAtPosition(btn, Anchor::Top, {next ? 180.f : -180.f, -47.f});
+            return btn;
+        };
+        m_prevActionsBtn = addArrow(false);
+        m_nextActionsBtn = addArrow(true);
+    }
+    showActionPage(0);
+
     refreshListItems();
     fetchGauntlets();
     return true;
+}
+
+void GDXGauntletManagePopup::showActionPage(int page) {
+    int count = static_cast<int>(m_actionButtons.size());
+    int lastPage = std::max(0, (count - 1) / kActionsPerPage);
+    m_actionPage = std::clamp(page, 0, lastPage);
+
+    for (int i = 0; i < count; ++i) {
+        m_actionButtons[i]->setVisible(i / kActionsPerPage == m_actionPage);
+    }
+    m_actionList->updateLayout();
+
+    if (m_prevActionsBtn) m_prevActionsBtn->setVisible(m_actionPage > 0);
+    if (m_nextActionsBtn) m_nextActionsBtn->setVisible(m_actionPage < lastPage);
 }
 
 void GDXGauntletManagePopup::onUserPanel(CCObject* sender) {

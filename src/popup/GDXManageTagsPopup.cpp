@@ -9,6 +9,7 @@
 #include <Geode/binding/ButtonSprite.hpp>
 #include <Geode/ui/Label.hpp>
 #include <Geode/utils/web.hpp>
+#include <cue/Colors.hpp>
 #include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
@@ -25,33 +26,32 @@ GDXManageTagsPopup* GDXManageTagsPopup::create() {
 }
 
 bool GDXManageTagsPopup::init() {
-    if (!Popup::init(420.f, 280.f)) {
+    if (!Popup::init(400.f, 280.f)) {
         return false;
     }
 
     setTitle("Manage Tags");
     addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
 
-    m_searchInput = TextInput::create(380.f, "Search tags", "chatFont.fnt");
-    if (m_searchInput) {
-        m_searchInput->setAnchorPoint({0.5f, 1.f});
-        m_searchInput->setZOrder(2);
-        m_searchInput->setCommonFilter(CommonFilter::Alphanumeric);
-        m_mainLayer->addChildAtPosition(m_searchInput, Anchor::Top, {0.f, -35.f});
-    }
-
-    auto listSize = CCSizeMake(370.f, 175.f);
-    m_list = cue::ListNode::create(listSize);
+    auto listSize = CCSizeMake(350.f, 165.f);
+    m_list = cue::ListNode::create(listSize, cue::Brown, cue::ListBorderStyle::Comments);
     m_list->getScrollLayer()->m_contentLayer->setLayout(
         ColumnLayout::create()
             ->setGap(0.f)
             ->setAxisReverse(true)
             ->setAxisAlignment(AxisAlignment::End)
             ->setAutoGrowAxis(0.f));
-    m_mainLayer->addChildAtPosition(m_list, Anchor::Center, {0.f, -5.f});
+    m_mainLayer->addChildAtPosition(m_list, Anchor::Center, {0.f, -10.f});
     m_scrollbar = Scrollbar::create(m_list->getScrollLayer());
     m_list->addChildAtPosition(m_scrollbar, Anchor::Right, {10.f, 0.f});
 
+    m_searchInput = TextInput::create(listSize.width, "Search tags", "bigFont.fnt");
+    if (m_searchInput) {
+        m_searchInput->setAnchorPoint({0.5f, 1.f});
+        m_searchInput->setZOrder(2);
+        m_searchInput->setCommonFilter(CommonFilter::Alphanumeric);
+        m_mainLayer->addChildAtPosition(m_searchInput, Anchor::Top, {0.f, -35.f});
+    }
     CCMenu* bottomMenu = CCMenu::create();
     bottomMenu->setLayout(RowLayout::create()->setGap(10.f)->setAxisAlignment(AxisAlignment::Center));
     bottomMenu->setContentWidth(m_mainLayer->getContentWidth() - 10.f);
@@ -252,7 +252,7 @@ void GDXManageTagsPopup::clearListContent() {
 
 cocos2d::CCNode* GDXManageTagsPopup::createTagCell(const matjson::Value& tag, int index) {
     auto cell = CCLayer::create();
-    cell->setContentSize({370.f, gdx::isManager() ? 90.f : 60.f});
+    cell->setContentSize({m_list->getListSize().width, gdx::isManager() ? 90.f : 60.f});
 
     auto r = static_cast<int>(tag["r"].asInt().unwrapOr(128));
     auto g = static_cast<int>(tag["g"].asInt().unwrapOr(128));

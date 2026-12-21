@@ -1,34 +1,25 @@
+#pragma once
+
 #include <Geode/Geode.hpp>
 #include "Geode/ui/LoadingSpinner.hpp"
 #include "Geode/ui/NineSlice.hpp"
 #include <cue/ListNode.hpp>
 #include <Geode/ui/Label.hpp>
-#include <Geode/ui/Toggler.hpp>
+#include "GDXUserSettingsPopup.hpp"
 
 using namespace geode::prelude;
 
 class GDXUserPanelPopup : public Popup {
 public:
     static GDXUserPanelPopup* create();
+    void refreshUsers();
 
 private:
     static constexpr int kUsersPerPage = 20;
 
     bool init();
     TextInput* m_accountIdInput = nullptr;
-    cue::ListNode* m_manageList = nullptr;
-    Toggler* m_excludeToggle = nullptr;
-    Toggler* m_contributorToggle = nullptr;
-    Toggler* m_leaderboardModToggle = nullptr;
-    LoadingSpinner* m_loadingSpinner = nullptr;
-    bool m_isExcluded = false;
-    bool m_isContributor = false;
-    bool m_isLeaderboardMod = false;
-
-    // user list (right side)
     cue::ListNode* m_userList = nullptr;
-    std::vector<std::pair<int, Toggler*>> m_userToggles;
-    int m_selectedAccountId = 0;
     TextInput* m_usernameSearchInput = nullptr;
     std::string m_searchQuery;
     LoadingSpinner* m_listSpinner = nullptr;
@@ -40,16 +31,10 @@ private:
     int m_totalUsers = 0;
 
     async::TaskHolder<> m_findAccountTask;
-    async::TaskHolder<> m_excludeTask;
-    async::TaskHolder<> m_promoteTask;
-    async::TaskHolder<> m_promoteModTask;
     async::TaskHolder<> m_fetchUsersTask;
-    void onExclude(CCObject* sender);
-    void onPromote(CCObject* sender);
-    void onPromoteMod(CCObject* sender);
     void onFindAccountID(CCObject* sender);
     void fetchUsers(int page);
     void updatePageInfo();
-    void selectUser(int accountId);
+    void openUserSettings(GDXUserSettings settings);
     CCNode* createUserCell(matjson::Value const& entry, float width);
 };
