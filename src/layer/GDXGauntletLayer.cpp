@@ -270,16 +270,16 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
     auto popup = ProcessPopup::create("Checking Discord Link State...");
     popup->show();
 
-    m_syncAccountTask.spawn([selfW = WeakRef(this), popupW = WeakRef<ProcessPopup>(popup)]() mutable -> arc::Future<> {
+    m_syncAccountTask.spawn([selfW = gdx::mainThreadWeakRef(this), popupW = gdx::mainThreadWeakRef(popup)]() mutable -> arc::Future<> {
         auto fail = [popupW](std::string msg) -> arc::Future<> {
             co_await async::waitForMainThread([popupW, msg = std::move(msg)] {
-                if (auto p = popupW.lock()) p->setFailure(msg);
+                if (auto p = popupW->lock()) p->setFailure(msg);
             });
         };
         auto proceed = [selfW, popupW]() -> arc::Future<> {
             co_await async::waitForMainThread([selfW, popupW] {
-                if (auto p = popupW.lock()) static_cast<Popup*>(p.data())->onClose(nullptr);
-                if (auto self = selfW.lock()) self->requestManageAccess();
+                if (auto p = popupW->lock()) static_cast<Popup*>(p.data())->onClose(nullptr);
+                if (auto self = selfW->lock()) self->requestManageAccess();
             });
         };
         auto popupOpen = std::make_shared<std::atomic_bool>(true);
@@ -302,14 +302,14 @@ void GDXGauntletLayer::onManageGauntlets(CCObject* sender) {
         auto url = std::move(link).unwrap();
         co_await async::waitForMainThread([url, popupW] {
             geode::utils::web::openLinkInBrowser(url);
-            if (auto p = popupW.lock()) p->updateMessage("Waiting for Discord authorization...");
+            if (auto p = popupW->lock()) p->updateMessage("Waiting for Discord authorization...");
         });
 
         // poll until the user authorizes in the browser (up to 3 minutes)
         for (int i = 0; i < 90; i++) {
             co_await arc::sleep(asp::time::Duration::fromMillis(2000));
             co_await async::waitForMainThread([popupW, popupOpen] {
-                auto p = popupW.lock();
+                auto p = popupW->lock();
                 *popupOpen = p && p->getParent();
             });
             if (!*popupOpen) co_return; // popup was closed
@@ -343,7 +343,7 @@ void GDXGauntletLayer::requestManageAccess() {
     matjson::Value body = matjson::Value::object();
     body["accountId"] = accountData.accountId;
 
-    auto upopupRef = Ref<ProcessPopup>(upopup);
+    auto upopupRef = gdx::mainThreadRef(upopup);
     m_syncAccountTask.spawn([upopupRef = std::move(upopupRef), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
@@ -366,7 +366,7 @@ void GDXGauntletLayer::requestManageAccess() {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), errMsg = std::move(errMsg)] {
                 if (!upopupRef) return;
                 if (errMsg == "No Permission") {
-                    showNoPermissionPopup(upopupRef);
+                    showNoPermissionPopup(upopupRef.get());
                     return;
                 }
                 upopupRef->setFailure(errMsg);
@@ -409,7 +409,7 @@ void GDXGauntletLayer::requestManageAccess() {
             //     if (upopupRef) upopupRef->setFailure(errMsg);
             // });
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef)] {
-                showNoPermissionPopup(upopupRef);
+                showNoPermissionPopup(upopupRef.get());
             });
             co_return;
         }
@@ -417,7 +417,7 @@ void GDXGauntletLayer::requestManageAccess() {
         if (gdx::isManager() || gdx::isContributor() || gdx::isLeaderboardMod()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef)]() {
                 if (!upopupRef) return;
-                static_cast<Popup*>(upopupRef.data())->onClose(nullptr);
+                static_cast<Popup*>(upopupRef.get())->onClose(nullptr);
                 GDXGauntletManagePopup::create()->show();
             });
         }

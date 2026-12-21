@@ -42,8 +42,7 @@ bool GDXGauntletManagePopup::init() {
 
     setTitle(m_localMode ? "Manage Local Gauntlets" : "Manage Gauntlets Deluxe");
     m_title->setPositionX(m_title->getPositionX() + 60.f);
-    addSideArt(m_mainLayer, SideArt::TopLeft, SideArtStyle::PopupGold, false);
-    addSideArt(m_mainLayer, SideArt::TopRight, SideArtStyle::PopupGold, false);
+    addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
 
     auto listSize = CCSizeMake(356.f, 205.f);
     m_list = cue::ListNode::create(listSize);
@@ -65,60 +64,63 @@ bool GDXGauntletManagePopup::init() {
 
     this->scheduleUpdate();
 
-    CCMenu* actionMenu = CCMenu::create();
-    actionMenu->setLayout(ColumnLayout::create()->setGap(10.f)->setAxisAlignment(AxisAlignment::Center)->setAxisReverse(true));
-    actionMenu->setContentSize({120.f, m_mainLayer->getContentSize().height - 40.f});
-    actionMenu->setZOrder(2);
-    m_mainLayer->addChildAtPosition(actionMenu, Anchor::Left, {75.f, 0}, false);
+    // one button per row, tall enough for all 6 so it never has to scroll
+    auto actionList = cue::ListNode::create({120.f, 240.f});
+    actionList->setID("action-list");
+    actionList->setCellHeight(40.f);
+    actionList->setJustify(cue::Justify::Center);
+    actionList->getScrollLayer()->m_disableMovement = true;
+    m_mainLayer->addChildAtPosition(actionList, Anchor::Left, {75.f, 0.f});
 
-    auto actionBg = NineSlice::create("square02_001.png");
-    actionBg->setContentSize({actionMenu->getContentSize().width + 10.f, actionMenu->getContentSize().height + 10.f});
-    actionBg->setOpacity(100);
-    m_mainLayer->addChildAtPosition(actionBg, Anchor::Left, {75.f, 0}, false);
+    auto addAction = [actionList](Button* button) {
+        // keeps the pressed button inside its row
+        button->setScaleMultiplier(1.1f);
+        actionList->addCell(button);
+    };
 
     if (m_localMode) {
         auto addBtn = Button::createWithNode(
-            ButtonSprite::create("Add Local Gauntlet", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_01.png"),
+            ButtonSprite::create("Add Local Gauntlet", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_01.png"),
             [this](Button* sender) { this->onAdd(sender); });
-        actionMenu->addChild(addBtn);
+        addAction(addBtn);
 
         auto importBtn = Button::createWithNode(
-            ButtonSprite::create("Import Gauntlet", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_05.png"),
+            ButtonSprite::create("Import Gauntlet", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_05.png"),
             [this](Button* sender) { this->onImport(sender); });
-        actionMenu->addChild(importBtn);
+        addAction(importBtn);
     } else {
         // manager only
         if (gdx::isManager()) {
             auto addBtn = Button::createWithNode(
-                ButtonSprite::create("Add Gauntlet", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_01.png"),
+                ButtonSprite::create("Add Gauntlet", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_01.png"),
                 [this](Button* sender) { this->onAdd(sender); });
-            actionMenu->addChild(addBtn);
+            addAction(addBtn);
         }
 
         if (gdx::isLeaderboardMod()) {
             auto userBtn = Button::createWithNode(
-                ButtonSprite::create("User Panel", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_05.png"),
+                ButtonSprite::create("User Panel", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_05.png"),
                 [this](Button* sender) { this->onUserPanel(sender); });
-            actionMenu->addChild(userBtn);
+            addAction(userBtn);
         }
 
         // manager and contributor
         if (gdx::isManager() || gdx::isContributor()) {
             auto showTagsBtn = Button::createWithNode(
-                ButtonSprite::create("View Tags", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_05.png"),
+                ButtonSprite::create("View Tags", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_05.png"),
                 [this](Button* sender) { this->onShowTags(sender); });
-            actionMenu->addChild(showTagsBtn);
+            addAction(showTagsBtn);
 
             auto openManageBtn = Button::createWithNode(
-                ButtonSprite::create("Asset Manager", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_05.png"),
+                ButtonSprite::create("Asset Manager", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_05.png"),
                 [this](Button* sender) { this->onManageAssets(sender); });
-            actionMenu->addChild(openManageBtn);
+            addAction(openManageBtn);
         }
 
         // argon token copyable
         if (gdx::isManager() || gdx::isContributor() || gdx::isLeaderboardMod()) {
             auto argonBtn = Button::createWithNode(
-                ButtonSprite::create("Copy Token", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_05.png"),
+                ButtonSprite::create("Copy Token", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_05.png"),
                 [this](Button* sender) {
                     m_manageAssetsTask.spawn([]() -> arc::Future<> {
                         auto token = co_await gdx::argonToken();
@@ -130,18 +132,19 @@ bool GDXGauntletManagePopup::init() {
                             Notification::create("Copied Argon Token!", NotificationIcon::Success)->show();
                         }); }, []() {});
                 });
-            actionMenu->addChild(argonBtn);
+            addAction(argonBtn);
 
             auto unlinkArgonBtn = Button::createWithNode(
-                ButtonSprite::create("Unlink Discord", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_06.png"),
+                ButtonSprite::create("Unlink Discord", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_06.png"),
                 [this](Button* sender) {
                     createQuickPopup(
                         "Unlink Discord",
                         "Are you sure you want to <cr>unlink</c> your Discord account from Argon?",
-                        "No", "Yes",
+                        "No",
+                        "Yes",
                         [this](FLAlertLayer*, bool yes) {
                             if (!yes) return;
-                            m_manageAssetsTask.spawn([selfW = WeakRef(this)]() -> arc::Future<> {
+                            m_manageAssetsTask.spawn([selfW = gdx::mainThreadWeakRef(this)]() -> arc::Future<> {
                                 auto result = co_await argon::discord::unlink();
                                 if (!result) {
                                     co_await async::waitForMainThread([] {
@@ -151,16 +154,14 @@ bool GDXGauntletManagePopup::init() {
                                 }
                                 co_await async::waitForMainThread([selfW] {
                                     Notification::create("Successfully unlinked Discord!", NotificationIcon::Success)->show();
-                                    if (auto self = selfW.lock()) self->onClose(nullptr);
+                                    if (auto self = selfW->lock()) self->onClose(nullptr);
                                 });
                                 co_return; }, []() {});
                         });
                 });
-            actionMenu->addChild(unlinkArgonBtn);
+            addAction(unlinkArgonBtn);
         }
     }
-
-    actionMenu->updateLayout();
 
     refreshListItems();
     fetchGauntlets();

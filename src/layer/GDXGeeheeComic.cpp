@@ -139,13 +139,13 @@ void GDXGeeheeComic::showError(std::string const& message) {
 
 void GDXGeeheeComic::fetchComics() {
     // weak so the layer is never released (and destroyed) on the worker thread if it was closed mid-request
-    auto self = WeakRef<GDXGeeheeComic>(this);
+    auto self = gdx::mainThreadWeakRef(this);
     m_fetchTask.spawn([self = std::move(self)]() mutable -> arc::Future<> {
         // the backend mirrors the rss feed as json and already reduced the description to plain text
         auto response = co_await utils::web::WebRequest().get(gdx::baseApiUrl() + "/geehee");
         if (response.error() || response.cancelled() || !response.ok()) {
             co_await async::waitForMainThread([self] {
-                if (auto layer = self.lock()) layer->showError("Failed to load the comics.");
+                if (auto layer = self->lock()) layer->showError("Failed to load the comics.");
             });
             co_return;
         }
@@ -153,7 +153,7 @@ void GDXGeeheeComic::fetchComics() {
         auto parsed = response.json();
         if (!parsed) {
             co_await async::waitForMainThread([self] {
-                if (auto layer = self.lock()) layer->showError("Failed to parse the comics.");
+                if (auto layer = self->lock()) layer->showError("Failed to parse the comics.");
             });
             co_return;
         }
@@ -161,7 +161,7 @@ void GDXGeeheeComic::fetchComics() {
         auto data = std::move(parsed).unwrap();
         if (!data.isArray()) {
             co_await async::waitForMainThread([self] {
-                if (auto layer = self.lock()) layer->showError("Failed to parse the comics.");
+                if (auto layer = self->lock()) layer->showError("Failed to parse the comics.");
             });
             co_return;
         }
@@ -185,7 +185,7 @@ void GDXGeeheeComic::fetchComics() {
         std::reverse(entries.begin(), entries.end());
 
         co_await async::waitForMainThread([self, entries = std::move(entries)]() mutable {
-            auto layer = self.lock();
+            auto layer = self->lock();
             if (!layer) return;
             if (entries.empty()) {
                 layer->showError("No comics found.");

@@ -1,5 +1,6 @@
 #include "GDXAddTagsPopup.hpp"
 #include "GDXManageTagsPopup.hpp"
+#include "GDXOptionsCell.hpp"
 #include "../include/GDXConstant.hpp"
 #include "Geode/ui/Layout.hpp"
 #include <Geode/ui/General.hpp>
@@ -38,7 +39,7 @@ GDXAddTagsPopup* GDXAddTagsPopup::create(GDXManageTagsPopup* parent, const matjs
 }
 
 bool GDXAddTagsPopup::init() {
-    if (!Popup::init(250.f, 160.f)) {
+    if (!Popup::init(280.f, 205.f)) {
         return false;
     }
 
@@ -47,19 +48,24 @@ bool GDXAddTagsPopup::init() {
     addSideArt(m_mainLayer, SideArt::BottomRight, SideArtStyle::PopupGold, false);
     addSideArt(m_mainLayer, SideArt::TopRight, SideArtStyle::PopupGold, false);
 
-    m_nameInput = TextInput::create(160.f, "Tag Name", "chatFont.fnt");
-    m_nameInput->setLabel("Tag Name");
-    m_nameInput->getCaptionLabel()->setFont("goldFont.fnt");
-    m_nameInput->setCommonFilter(CommonFilter::Any);
-    m_nameInput->setAnchorPoint({0.5f, 1.f});
-    m_mainLayer->addChildAtPosition(m_nameInput, Anchor::Top, {-30.f, -40.f});
+    // tall enough for every row, so the list never has to scroll
+    constexpr float listWidth = 230.f;
+    constexpr float rowHeight = 32.f;
+    constexpr float descriptionHeight = 53.f;
+    m_optionsList = cue::ListNode::create({listWidth, rowHeight * 2.f + descriptionHeight});
+    m_optionsList->setID("options-list");
+    m_optionsList->getScrollLayer()->m_disableMovement = true;
+    m_mainLayer->addChildAtPosition(m_optionsList, Anchor::Center, {0.f, 2.f});
 
-    m_descriptionInput = TextInput::createMultiline({220.f, 40.f}, "Tag Description", "chatFont.fnt");
-    m_descriptionInput->setLabel("Tag Description");
-    m_descriptionInput->getCaptionLabel()->setFont("goldFont.fnt");
+    m_nameInput = TextInput::create(160.f, "Tag Name", "chatFont.fnt");
+    m_nameInput->setCommonFilter(CommonFilter::Any);
+    m_nameInput->setScale(0.75f);
+    m_optionsList->addCell(GDXOptionsCell::create("Name", m_nameInput, {listWidth, rowHeight}));
+
+    m_descriptionInput = TextInput::createMultiline({160.f, 60.f}, "Tag Description", "chatFont.fnt");
     m_descriptionInput->setCommonFilter(CommonFilter::Any);
-    m_descriptionInput->setAnchorPoint({0.5f, 0.5f});
-    m_mainLayer->addChildAtPosition(m_descriptionInput, Anchor::Top, {0.f, -100.f});
+    m_descriptionInput->setScale(0.75f);
+    m_optionsList->addCell(GDXOptionsCell::create("Description", m_descriptionInput, {listWidth, descriptionHeight}));
 
     m_r = m_editTag["r"].asInt().unwrapOr(m_r);
     m_g = m_editTag["g"].asInt().unwrapOr(m_g);
@@ -68,7 +74,7 @@ bool GDXAddTagsPopup::init() {
     // @geode-ignore(unknown-resource)
     m_colorSpr = CCSprite::createWithSpriteFrameName("geode.loader/tab-bg.png");
     if (m_colorSpr) {
-        m_colorSpr->setScale(0.5f);
+        limitNodeSize(m_colorSpr, {24.f, 24.f}, 1.f, 0.1f);
         m_colorSpr->setColor({static_cast<GLubyte>(std::clamp(m_r, 0, 255)),
             static_cast<GLubyte>(std::clamp(m_g, 0, 255)),
             static_cast<GLubyte>(std::clamp(m_b, 0, 255))});
@@ -77,16 +83,12 @@ bool GDXAddTagsPopup::init() {
         m_colorSpr,
         [this](Button* sender) { this->onSelectColor(sender); });
     colorBtn->setScaleMultiplier(1.05f);
-    auto colorLabel = Label::create("Color", "goldFont.fnt");
-    colorLabel->setScale(0.4f);
-    colorLabel->setAnchorPoint({0, 0});
-    colorBtn->addChildAtPosition(colorLabel, Anchor::TopLeft, {-2.f, 2.f}, false);
-    m_buttonMenu->addChildAtPosition(colorBtn, Anchor::Top, {85.f, -55.f}, false);
+    m_optionsList->addCell(GDXOptionsCell::create("Color", colorBtn, {listWidth, rowHeight}));
 
     auto submitBtn = Button::createWithNode(
         ButtonSprite::create(m_editIndex >= 0 ? "Update" : "Add", "goldFont.fnt", "GJ_button_01.png"),
         [this](Button* sender) { this->onSubmit(sender); });
-    m_buttonMenu->addChildAtPosition(submitBtn, Anchor::Bottom, {0.f, 20.f}, false);
+    m_buttonMenu->addChildAtPosition(submitBtn, Anchor::Bottom, {0.f, 25.f}, false);
 
     if (m_editIndex >= 0 && m_editTag.isObject()) {
         m_nameInput->setString(m_editTag["name"].asString().unwrapOr(""));

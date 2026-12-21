@@ -16,13 +16,10 @@ private:
 
     bool init();
     TextInput* m_accountIdInput = nullptr;
-    CCMenu* m_manageMenu = nullptr;
-    NineSlice* m_manageMenuBg = nullptr;
-    NineSlice* m_usernameBackground = nullptr;
-    Label* m_usernameLabel = nullptr;
-    Toggler* m_excludeBtn = nullptr;
-    Toggler* m_promoteBtn = nullptr;
-    Toggler* m_promoteModBtn = nullptr;
+    cue::ListNode* m_manageList = nullptr;
+    Toggler* m_excludeToggle = nullptr;
+    Toggler* m_contributorToggle = nullptr;
+    Toggler* m_leaderboardModToggle = nullptr;
     LoadingSpinner* m_loadingSpinner = nullptr;
     bool m_isExcluded = false;
     bool m_isContributor = false;
@@ -30,6 +27,8 @@ private:
 
     // user list (right side)
     cue::ListNode* m_userList = nullptr;
+    std::vector<std::pair<int, Toggler*>> m_userToggles;
+    int m_selectedAccountId = 0;
     TextInput* m_usernameSearchInput = nullptr;
     std::string m_searchQuery;
     LoadingSpinner* m_listSpinner = nullptr;
@@ -49,10 +48,8 @@ private:
     void onPromote(CCObject* sender);
     void onPromoteMod(CCObject* sender);
     void onFindAccountID(CCObject* sender);
-    void updateExcludeButton();
-    void updatePromoteButton();
-    void updatePromoteModButton();
     void fetchUsers(int page);
     void updatePageInfo();
+    void selectUser(int accountId);
     CCNode* createUserCell(matjson::Value const& entry, float width);
 };

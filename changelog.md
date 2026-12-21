@@ -8,6 +8,7 @@
 - Added level position on the add gauntlet popup
 - Added Argon Discord Linking for Managers/Staff
 - Added Basic Instructions on submitting a gauntlet
+- Tweaked UI for the Gauntlet Manager Popup
 
 ## v1.1.1
 

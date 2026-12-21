@@ -121,7 +121,7 @@ class $modify(GDXPlayLayer, PlayLayer) {
         body["levelTotalJumps"] = stats.totalJumps;
         body["levelEndX"] = static_cast<int>(stats.endXPosition);
 
-        auto self = WeakRef<PlayLayer>(this);
+        auto self = gdx::mainThreadWeakRef<PlayLayer>(this);
         m_fields->m_requestTask.spawn([self = std::move(self), url = std::move(url), body = std::move(body), levelId = stats.levelId]() mutable -> arc::Future<> {
             auto token = co_await gdx::argonToken();
             if (token.empty()) {
@@ -155,7 +155,7 @@ class $modify(GDXPlayLayer, PlayLayer) {
             auto rewardValue = result["reward"].asInt().unwrapOr(0);
             auto levelPointsValue = result["levelPoints"].asInt().unwrapOr(0);
             co_await async::waitForMainThread([self, rewardValue, levelPointsValue, levelId] {
-                auto playLayer = self.lock();
+                auto playLayer = self->lock();
                 if (!playLayer) return;
 
                 auto completedLevels = loadCompletedGauntletLevels(false);

@@ -104,13 +104,10 @@ bool GDXLinkDiscordPopup::init() {
     m_linkedStatusLabel->setVisible(false);
 
     // info
-    auto infoBtn = Button::createWithSpriteFrameName("GJ_infoIcon_001.png", [this](Button* sender) {
-        FLAlertLayer::create("Discord Linking",
-            "Linking your <cl>Discord account</c> allows you to <cg>submit gauntlets</c>, <cc>view your submission history</c>, and <co>track contributions</c> in <cr>Gauntlets Deluxe</c>.\n\n"
-            "<cy>Access all these features via the</c> <co>GauntletsHelper</c> <cy>Discord bot on our community server!</c>",
-            "OK")
-            ->show();
-    });
+    auto infoBtn = InfoAlertButton::create("Discord Linking",
+        "Linking your <cl>Discord account</c> allows you to <cg>submit gauntlets</c>, <cc>view your submission history</c>, and <co>track contributions</c> in <cr>Gauntlets Deluxe</c>.\n\n"
+        "<cy>Access all these features via the</c> <co>GauntletsHelper</c> <cy>Discord bot on our community server!</c>",
+        1.f);
     m_buttonMenu->addChildAtPosition(infoBtn, Anchor::BottomRight, {-25.f, 25.f});
 
     fetchDiscordStatus();

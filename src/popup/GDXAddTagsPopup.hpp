@@ -6,6 +6,7 @@
 #include <Geode/ui/Layout.hpp>
 #include <Geode/ui/Scrollbar.hpp>
 #include <Geode/ui/Button.hpp>
+#include <cue/ListNode.hpp>
 
 using namespace geode::prelude;
 
@@ -26,6 +27,7 @@ private:
     void onSelectColor(CCObject* sender);
     void onClose(CCObject* sender) override;
     GDXManageTagsPopup* m_parent = nullptr;
+    cue::ListNode* m_optionsList = nullptr;
     TextInput* m_nameInput = nullptr;
     TextInput* m_descriptionInput = nullptr;
     Button* m_colorButton = nullptr;

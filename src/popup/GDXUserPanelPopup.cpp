@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include "GDXUserPanelPopup.hpp"
+#include "GDXOptionsCell.hpp"
 #include "../include/GDXConstant.hpp"
 #include "Geode/ui/General.hpp"
 #include "Geode/ui/TextInput.hpp"
@@ -12,11 +13,12 @@
 
 using namespace geode::prelude;
 
-constexpr float kLeftColumnWidth = 160.f;
+constexpr float kLeftColumnWidth = 175.f;
 constexpr float kRightColumnX = 350.f;
 constexpr float kListWidth = 280.f;
 constexpr float kListHeight = 180.f;
 constexpr float kCellHeight = 28.f;
+constexpr float kManageCellHeight = 32.f;
 
 GDXUserPanelPopup* GDXUserPanelPopup::create() {
     auto ret = new GDXUserPanelPopup();
@@ -34,48 +36,47 @@ bool GDXUserPanelPopup::init() {
     }
 
     setTitle("Gauntlet Deluxe User Management");
-    addSideArt(m_mainLayer, SideArt::All, SideArtStyle::PopupGold, false);
+    addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
 
-    // left side: the looked up user and the actions available for them
-    m_usernameLabel = Label::create("-", "bigFont.fnt");
-    m_usernameLabel->setScale(0.3f);
-    m_mainLayer->addChildAtPosition(m_usernameLabel, Anchor::BottomLeft, {kLeftColumnWidth / 2.f + 15.f, 20.f});
-
-    m_usernameBackground = NineSlice::create("square02_small.png");
-    m_usernameBackground->setContentSize(m_usernameLabel->getContentSize() + CCSizeMake(10.f, 10.f));
-    m_usernameBackground->setOpacity(100);
-    m_usernameBackground->setScale(m_usernameLabel->getScale());
-    m_mainLayer->addChildAtPosition(m_usernameBackground, Anchor::BottomLeft, {kLeftColumnWidth / 2.f + 15.f, 20.f});
+    // left side: the options of the looked up user, hidden until one is looked up
+    m_manageList = cue::ListNode::create({kLeftColumnWidth, 210.f}, {191, 114, 62, 255}, cue::ListBorderStyle::CommentsBlue);
+    m_manageList->setID("manage-list");
+    m_manageList->getScrollLayer()->m_disableMovement = true;
+    m_manageList->getScrollLayer()->setVisible(false);
+    m_mainLayer->addChildAtPosition(m_manageList, Anchor::Left, {kLeftColumnWidth / 2.f + 15.f, -10.f});
 
     m_loadingSpinner = LoadingSpinner::create(40.f);
     m_loadingSpinner->setVisible(false);
-    m_mainLayer->addChildAtPosition(m_loadingSpinner, Anchor::Left, {kLeftColumnWidth / 2.f + 15.f, -10.f});
+    m_loadingSpinner->setZOrder(3);
+    m_manageList->addChildAtPosition(m_loadingSpinner, Anchor::Center, CCPointZero);
 
-    // management button menu
-    m_manageMenu = CCMenu::create();
-    m_manageMenu->setLayout(ColumnLayout::create()
-            ->setGap(6.f)
-            ->setAxisReverse(true)
-            ->setAxisAlignment(AxisAlignment::Center)
-            ->setCrossAxisOverflow(false));
-    m_manageMenu->setContentSize({kLeftColumnWidth, 190.f});
-    m_manageMenu->setZOrder(2);
-    m_mainLayer->addChildAtPosition(m_manageMenu, Anchor::Left, {kLeftColumnWidth / 2.f + 15.f, -10.f}, false);
-
-    m_manageMenuBg = NineSlice::create("square02_small.png");
-    m_manageMenuBg->setContentSize(m_manageMenu->getContentSize() + CCSizeMake(10.f, 10.f));
-    m_manageMenuBg->setOpacity(100);
-    m_manageMenuBg->setZOrder(1);
-    m_mainLayer->addChildAtPosition(m_manageMenuBg, Anchor::Left, {kLeftColumnWidth / 2.f + 15.f, -10.f}, false);
+    auto addToggle = [this](char const* title, bool const& state, auto onToggle) {
+        auto toggle = Toggler::createWithSpriteFrameNames(
+            "GDX_emptyBox.png"_spr,
+            "GDX_checkBox.png"_spr,
+            0.6f,
+            [this, &state, onToggle](Toggler* sender, bool) {
+                // Toggler flips its state before invoking this callback; snap it back to the
+                // confirmed state so it only changes once the server request succeeds
+                sender->setToggled(state);
+                (this->*onToggle)(sender);
+            });
+        m_manageList->addCell(GDXOptionsCell::create(title, toggle, {kLeftColumnWidth, kManageCellHeight}));
+        return toggle;
+    };
+    m_excludeToggle = addToggle("Excluded", m_isExcluded, &GDXUserPanelPopup::onExclude);
+    // only managers can change roles
+    if (gdx::isManager()) {
+        m_contributorToggle = addToggle("Contributor", m_isContributor, &GDXUserPanelPopup::onPromote);
+        m_leaderboardModToggle = addToggle("Leaderboard Mod", m_isLeaderboardMod, &GDXUserPanelPopup::onPromoteMod);
+    }
 
     // right side: account id lookup and the list of every user
     m_accountIdInput = TextInput::create(110.f, "Account ID", "chatFont.fnt");
     m_accountIdInput->setLabel("Target Account ID");
     m_accountIdInput->setCommonFilter(CommonFilter::Int);
-    m_accountIdInput->getCaptionLabel()->setFont("goldFont.fnt");
-    m_accountIdInput->getCaptionLabel()->setScale(0.4f);
     m_accountIdInput->setZOrder(2);
-    m_mainLayer->addChildAtPosition(m_accountIdInput, Anchor::TopRight, {-110.f, -60.f});
+    m_mainLayer->addChildAtPosition(m_accountIdInput, Anchor::TopRight, {-100.f, -60.f});
 
     // check button on the provided accountId
     auto findBtn = Button::createWithSpriteFrameName("gj_findBtn_001.png");
@@ -84,13 +85,11 @@ bool GDXUserPanelPopup::init() {
     });
     findBtn->setScale(0.75f);
     findBtn->setZOrder(2);
-    m_mainLayer->addChildAtPosition(findBtn, Anchor::TopRight, {-30.f, -60.f}, false);
+    m_mainLayer->addChildAtPosition(findBtn, Anchor::TopRight, {-25.f, -60.f}, false);
 
     // search the list by username, narrower than the left column so both inputs fit side by side
     m_usernameSearchInput = TextInput::create(kLeftColumnWidth - 10.f, "Username", "chatFont.fnt");
     m_usernameSearchInput->setLabel("Search Username");
-    m_usernameSearchInput->getCaptionLabel()->setFont("goldFont.fnt");
-    m_usernameSearchInput->getCaptionLabel()->setScale(0.4f);
     m_usernameSearchInput->setCommonFilter(CommonFilter::Alphanumeric);
     m_usernameSearchInput->setMaxCharCount(20);
     m_usernameSearchInput->setZOrder(2);
@@ -98,7 +97,7 @@ bool GDXUserPanelPopup::init() {
         m_searchQuery = text;
         fetchUsers(1);
     });
-    m_mainLayer->addChildAtPosition(m_usernameSearchInput, Anchor::TopRight, {-250.f, -60.f});
+    m_mainLayer->addChildAtPosition(m_usernameSearchInput, Anchor::TopRight, {-240.f, -60.f});
 
     m_userList = cue::ListNode::create({kListWidth, kListHeight}, {191, 114, 62, 255}, cue::ListBorderStyle::CommentsBlue);
     m_userList->setCellHeight(kCellHeight);
@@ -112,7 +111,7 @@ bool GDXUserPanelPopup::init() {
     m_mainLayer->addChildAtPosition(m_userList, Anchor::BottomLeft, {kRightColumnX, 115.f});
 
     m_listSpinner = LoadingSpinner::create(40.f);
-    m_mainLayer->addChildAtPosition(m_listSpinner, Anchor::BottomLeft, {kRightColumnX, 125.f});
+    m_userList->addChildAtPosition(m_listSpinner, Anchor::Center, CCPointZero);
 
     // below the list: previous page, the totals, next page
     m_pageInfoLabel = Label::create("Loading users...", "goldFont.fnt");
@@ -134,72 +133,15 @@ bool GDXUserPanelPopup::init() {
     });
     m_mainLayer->addChildAtPosition(m_nextPageBtn, Anchor::BottomLeft, {m_userList->getPositionX() + 150.f, m_userList->getPositionY()});
 
-    m_manageMenu->updateLayout();
     updatePageInfo();
     fetchUsers(1);
 
     return true;
 };
 
-void GDXUserPanelPopup::updateExcludeButton() {
-    if (m_excludeBtn) {
-        m_excludeBtn->setToggled(m_isExcluded);
-        return;
-    }
-
-    auto offNode = ButtonSprite::create("Exclude User", 130.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_06.png");
-    auto onNode = ButtonSprite::create("Include User", 130.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_02.png");
-    m_excludeBtn = Toggler::create(offNode, onNode, [this](Toggler* sender, bool) {
-        sender->setToggled(m_isExcluded);
-        this->onExclude(sender);
-    });
-    m_excludeBtn->setVisible(false);
-    m_excludeBtn->setToggled(m_isExcluded);
-    m_manageMenu->addChild(m_excludeBtn);
-}
-
-void GDXUserPanelPopup::updatePromoteButton() {
-    if (m_promoteBtn) {
-        m_promoteBtn->setToggled(m_isContributor);
-        return;
-    }
-
-    auto offNode = ButtonSprite::create("Promote to Contributor", 130.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_05.png");
-    auto onNode = ButtonSprite::create("Demote from Contributor", 130.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_06.png");
-    m_promoteBtn = Toggler::create(offNode, onNode, [this](Toggler* sender, bool) {
-        // Toggler flips its state before invoking this callback; snap it back to the
-        // confirmed state so it only changes once the server request succeeds
-        sender->setToggled(m_isContributor);
-        this->onPromote(sender);
-    });
-    m_promoteBtn->setVisible(false);
-    m_promoteBtn->setToggled(m_isContributor);
-    m_manageMenu->addChild(m_promoteBtn);
-}
-
-void GDXUserPanelPopup::updatePromoteModButton() {
-    if (m_promoteModBtn) {
-        m_promoteModBtn->setToggled(m_isLeaderboardMod);
-        return;
-    }
-
-    auto offNode = ButtonSprite::create("Promote to LB Mod", 130.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_05.png");
-    auto onNode = ButtonSprite::create("Demote from LB Mod", 130.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_06.png");
-    m_promoteModBtn = Toggler::create(offNode, onNode, [this](Toggler* sender, bool) {
-        // Toggler flips its state before invoking this callback; snap it back to the
-        // confirmed state so it only changes once the server request succeeds
-        sender->setToggled(m_isLeaderboardMod);
-        this->onPromoteMod(sender);
-    });
-    m_promoteModBtn->setVisible(false);
-    m_promoteModBtn->setToggled(m_isLeaderboardMod);
-    m_manageMenu->addChild(m_promoteModBtn);
-}
-
 void GDXUserPanelPopup::onExclude(CCObject* sender) {
-    auto accountIdStr = m_accountIdInput->getString();
-    if (accountIdStr.empty()) {
-        Notification::create("Please enter an account ID")->show();
+    if (m_selectedAccountId <= 0) {
+        Notification::create("Please select a user")->show();
         return;
     }
 
@@ -214,13 +156,13 @@ void GDXUserPanelPopup::onExclude(CCObject* sender) {
     auto url = std::string(gdx::baseApiUrl()) + "/setUser";
     matjson::Value body = matjson::Value::object();
     body["accountId"] = accountData.accountId;
-    body["targetAccountId"] = numFromString<int>(accountIdStr).unwrapOr(0);
+    body["targetAccountId"] = m_selectedAccountId;
     body["isExcluded"] = !m_isExcluded;  // Toggle the state
     body["argonToken"] = "";             // Will be set later after fetching the token
 
     auto self = Ref<GDXUserPanelPopup>(this);
     auto upopupRef = Ref<ProcessPopup>(upopup);
-    m_excludeTask.spawn([upopupRef = std::move(upopupRef), self = std::move(self), accountIdStr = std::move(accountIdStr), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
+    m_excludeTask.spawn([upopupRef = std::move(upopupRef), self = std::move(self), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
@@ -270,7 +212,7 @@ void GDXUserPanelPopup::onExclude(CCObject* sender) {
         co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
             if (self) {
                 self->m_isExcluded = !self->m_isExcluded;
-                self->updateExcludeButton();
+                self->m_excludeToggle->setToggled(self->m_isExcluded);
                 if (self->m_loadingSpinner) {
                     self->m_loadingSpinner->setVisible(false);
                 }
@@ -294,7 +236,10 @@ void GDXUserPanelPopup::onFindAccountID(CCObject* sender) {
         return;
     }
 
-    if (m_manageMenu) m_manageMenu->setVisible(false);
+    selectUser(numFromString<int>(accountIdStr).unwrapOr(0));
+
+    // hides the options but keeps the list background
+    if (m_manageList) m_manageList->getScrollLayer()->setVisible(false);
 
     if (m_loadingSpinner != nullptr) {
         m_loadingSpinner->setVisible(true);
@@ -304,11 +249,11 @@ void GDXUserPanelPopup::onFindAccountID(CCObject* sender) {
     auto url = std::string(gdx::baseApiUrl()) + "/getUser";
     matjson::Value body = matjson::Value::object();
     body["accountId"] = accountData.accountId;
-    body["targetAccountId"] = numFromString<int>(accountIdStr).unwrapOr(0);
+    body["targetAccountId"] = m_selectedAccountId;
     body["argonToken"] = "";  // Will be set later after fetching the token
 
     auto self = Ref<GDXUserPanelPopup>(this);
-    m_findAccountTask.spawn([self = std::move(self), accountIdStr = std::move(accountIdStr), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
+    m_findAccountTask.spawn([self = std::move(self), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([self = std::move(self)]() {});
@@ -350,36 +295,19 @@ void GDXUserPanelPopup::onFindAccountID(CCObject* sender) {
         }
 
         bool isExcluded = userData["isExcluded"].asBool().unwrapOr(false);
-        std::string username = userData["username"].asString().unwrapOr("Unknown");
         bool isContributor = userData["isContributor"].asBool().unwrapOr(false);
         bool isLeaderboardMod = userData["isLeaderboardMod"].asBool().unwrapOr(false);
 
-        co_await async::waitForMainThread([self = std::move(self), isExcluded, username = std::move(username), isContributor, isLeaderboardMod]() {
+        co_await async::waitForMainThread([self = std::move(self), isExcluded, isContributor, isLeaderboardMod]() {
             if (self) {
                 self->m_isExcluded = isExcluded;
-                self->updateExcludeButton();
-                if (self->m_excludeBtn) {
-                    self->m_excludeBtn->setVisible(true);
-                }
                 self->m_isContributor = isContributor;
-                self->updatePromoteButton();
-                if (self->m_promoteBtn) {
-                    self->m_promoteBtn->setVisible(gdx::isManager());
-                }
                 self->m_isLeaderboardMod = isLeaderboardMod;
-                self->updatePromoteModButton();
-                if (self->m_promoteModBtn) {
-                    self->m_promoteModBtn->setVisible(gdx::isManager());
-                }
-                if (self->m_manageMenu) {
-                    self->m_manageMenu->updateLayout();
-                    self->m_manageMenu->setVisible(true);
-                }
-                if (self->m_usernameLabel) {
-                    self->m_usernameLabel->setText(username);
-                    if (self->m_usernameBackground) {
-                        self->m_usernameBackground->setContentSize(self->m_usernameLabel->getContentSize() + CCSizeMake(10.f, 10.f));
-                    }
+                self->m_excludeToggle->setToggled(isExcluded);
+                if (self->m_contributorToggle) self->m_contributorToggle->setToggled(isContributor);
+                if (self->m_leaderboardModToggle) self->m_leaderboardModToggle->setToggled(isLeaderboardMod);
+                if (self->m_manageList) {
+                    self->m_manageList->getScrollLayer()->setVisible(true);
                 }
                 if (self->m_loadingSpinner) {
                     self->m_loadingSpinner->setVisible(false);
@@ -391,9 +319,8 @@ void GDXUserPanelPopup::onFindAccountID(CCObject* sender) {
 }
 
 void GDXUserPanelPopup::onPromote(CCObject* sender) {
-    auto accountIdStr = m_accountIdInput->getString();
-    if (accountIdStr.empty()) {
-        Notification::create("Please enter an account ID")->show();
+    if (m_selectedAccountId <= 0) {
+        Notification::create("Please select a user")->show();
         return;
     }
 
@@ -408,13 +335,13 @@ void GDXUserPanelPopup::onPromote(CCObject* sender) {
     auto url = std::string(gdx::baseApiUrl()) + "/setUser";
     matjson::Value body = matjson::Value::object();
     body["accountId"] = accountData.accountId;
-    body["targetAccountId"] = numFromString<int>(accountIdStr).unwrapOr(0);
+    body["targetAccountId"] = m_selectedAccountId;
     body["isContributor"] = !m_isContributor;  // toggle
     body["argonToken"] = "";                   // Will be set later after fetching the token
 
     auto self = Ref<GDXUserPanelPopup>(this);
     auto upopupRef = Ref<ProcessPopup>(upopup);
-    m_promoteTask.spawn([upopupRef = std::move(upopupRef), self = std::move(self), accountIdStr = std::move(accountIdStr), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
+    m_promoteTask.spawn([upopupRef = std::move(upopupRef), self = std::move(self), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
@@ -463,7 +390,7 @@ void GDXUserPanelPopup::onPromote(CCObject* sender) {
         co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
             if (self) {
                 self->m_isContributor = !self->m_isContributor;
-                self->updatePromoteButton();
+                self->m_contributorToggle->setToggled(self->m_isContributor);
                 if (self->m_loadingSpinner) {
                     self->m_loadingSpinner->setVisible(false);
                 }
@@ -480,9 +407,8 @@ void GDXUserPanelPopup::onPromote(CCObject* sender) {
 }
 
 void GDXUserPanelPopup::onPromoteMod(CCObject* sender) {
-    auto accountIdStr = m_accountIdInput->getString();
-    if (accountIdStr.empty()) {
-        Notification::create("Please enter an account ID")->show();
+    if (m_selectedAccountId <= 0) {
+        Notification::create("Please select a user")->show();
         return;
     }
 
@@ -497,13 +423,13 @@ void GDXUserPanelPopup::onPromoteMod(CCObject* sender) {
     auto url = std::string(gdx::baseApiUrl()) + "/setUser";
     matjson::Value body = matjson::Value::object();
     body["accountId"] = accountData.accountId;
-    body["targetAccountId"] = numFromString<int>(accountIdStr).unwrapOr(0);
+    body["targetAccountId"] = m_selectedAccountId;
     body["isLeaderboardMod"] = !m_isLeaderboardMod;  // toggle
     body["argonToken"] = "";                         // Will be set later after fetching the token
 
     auto self = Ref<GDXUserPanelPopup>(this);
     auto upopupRef = Ref<ProcessPopup>(upopup);
-    m_promoteModTask.spawn([upopupRef = std::move(upopupRef), self = std::move(self), accountIdStr = std::move(accountIdStr), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
+    m_promoteModTask.spawn([upopupRef = std::move(upopupRef), self = std::move(self), url = std::move(url), body = std::move(body)]() mutable -> arc::Future<> {
         auto token = co_await gdx::argonToken();
         if (token.empty()) {
             co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
@@ -552,7 +478,7 @@ void GDXUserPanelPopup::onPromoteMod(CCObject* sender) {
         co_await async::waitForMainThread([upopupRef = std::move(upopupRef), self = std::move(self)]() {
             if (self) {
                 self->m_isLeaderboardMod = !self->m_isLeaderboardMod;
-                self->updatePromoteModButton();
+                self->m_leaderboardModToggle->setToggled(self->m_isLeaderboardMod);
                 if (self->m_loadingSpinner) {
                     self->m_loadingSpinner->setVisible(false);
                 }
@@ -568,6 +494,14 @@ void GDXUserPanelPopup::onPromoteMod(CCObject* sender) {
         co_return; }, []() {});
 }
 
+void GDXUserPanelPopup::selectUser(int accountId) {
+    m_selectedAccountId = accountId;
+    // only one user can be selected at a time
+    for (auto const& [id, toggle] : m_userToggles) {
+        toggle->setToggled(id == accountId);
+    }
+}
+
 CCNode* GDXUserPanelPopup::createUserCell(matjson::Value const& entry, float width) {
     auto username = entry["username"].asString().unwrapOr("Unknown");
     int accountId = entry["accountId"].asInt().unwrapOr(0);
@@ -580,23 +514,33 @@ CCNode* GDXUserPanelPopup::createUserCell(matjson::Value const& entry, float wid
     cell->setContentSize({width, kCellHeight});
 
     // selecting a user fills in the account id and looks them up
-    auto nameBtn = Button::createWithLabel(username.c_str(), "goldFont.fnt", [this, accountId, username](Button*) {
-        m_accountIdInput->setString(numToString(accountId));
-        m_usernameSearchInput->setString(username.c_str());
-        onFindAccountID(nullptr);
-    });
-    nameBtn->setSwallowTouches(false);
-    nameBtn->setDragCancelDistance(5.f);
-    nameBtn->setAnchorPoint({0.f, 0.5f});
-    nameBtn->setScale(0.5f);
-    nameBtn->setPosition({10.f, kCellHeight / 2.f + 5.f});
-    cell->addChild(nameBtn);
+    auto selectToggle = Toggler::createWithSpriteFrameNames(
+        "GDX_emptyBox.png"_spr,
+        "GDX_checkBox.png"_spr,
+        0.5f,
+        [this, accountId](Toggler*, bool) {
+            m_accountIdInput->setString(numToString(accountId));
+            onFindAccountID(nullptr);
+        });
+    selectToggle->setSwallowTouches(false);
+    selectToggle->setDragCancelDistance(5.f);
+    selectToggle->setToggled(accountId == m_selectedAccountId);
+    selectToggle->setPosition({15.f, kCellHeight / 2.f});
+    cell->addChild(selectToggle);
+    m_userToggles.emplace_back(accountId, selectToggle);
+
+    constexpr float textX = 28.f;
+    auto nameLabel = Label::create(username, "goldFont.fnt");
+    nameLabel->setAnchorPoint({0.f, 0.5f});
+    nameLabel->setScale(0.5f);
+    nameLabel->setPosition({textX, kCellHeight / 2.f + 5.f});
+    cell->addChild(nameLabel);
 
     auto idLabel = Label::create(fmt::format("ID: {}", accountId), "chatFont.fnt");
     idLabel->setAnchorPoint({0.f, 0.5f});
     idLabel->setScale(0.45f);
     idLabel->setColor({0, 0, 0});
-    idLabel->setPosition({10.f, 6.f});
+    idLabel->setPosition({textX, 6.f});
     cell->addChild(idLabel);
 
     // the user's points, each with its sprite on the left of the count
@@ -631,7 +575,7 @@ CCNode* GDXUserPanelPopup::createUserCell(matjson::Value const& entry, float wid
     auto badgeMenu = CCMenu::create();
     badgeMenu->setAnchorPoint({0.f, 0.5f});
     badgeMenu->setContentSize({80.f, 14.f});
-    badgeMenu->setPosition({10.f + nameBtn->getScaledContentSize().width + 6.f, kCellHeight / 2.f + 5.f});
+    badgeMenu->setPosition({textX + nameLabel->getScaledContentSize().width + 6.f, kCellHeight / 2.f + 5.f});
     badgeMenu->setLayout(RowLayout::create()
             ->setGap(3.f)
             ->setAxisAlignment(AxisAlignment::Start)
@@ -673,6 +617,7 @@ void GDXUserPanelPopup::fetchUsers(int page) {
     if (!m_userList) return;
 
     if (m_listSpinner) m_listSpinner->setVisible(true);
+    m_userToggles.clear();
     m_userList->clear();
 
     auto accountData = argon::getGameAccountData();

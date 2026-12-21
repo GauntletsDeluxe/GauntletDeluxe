@@ -80,6 +80,7 @@ private:
     cocos2d::CCSprite* m_bgIconSpr = nullptr;
     TextInput* m_levelInput = nullptr;
     TextInput* m_levelRewardInput = nullptr;
+    cue::ListNode* m_optionsList = nullptr;
     cue::ListNode* m_levelList = nullptr;
     cocos2d::ccColor3B m_selectedColor = {255, 255, 255};
     cocos2d::CCSprite* m_colorSpr = nullptr;

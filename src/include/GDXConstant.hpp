@@ -1,4 +1,5 @@
 #pragma once
+#include <memory>
 
 #include <Geode/Geode.hpp>
 #include <Geode/ui/BasedButtonSprite.hpp>
@@ -21,6 +22,25 @@
 using namespace geode::prelude;
 
 namespace gdx {
+    // Refs captured by an async task can be destroyed on a worker thread (e.g. when the task is cancelled),
+    // and freeing a node there crashes. These always let go of the node on the main thread instead.
+    template <class T>
+    std::shared_ptr<T> mainThreadRef(T* obj) {
+        if (!obj) return nullptr;
+        obj->retain();
+        return std::shared_ptr<T>(obj, [](T* ptr) {
+            geode::queueInMainThread([ptr] { ptr->release(); });
+        });
+    }
+
+    // only call lock() on the main thread
+    template <class T>
+    std::shared_ptr<geode::WeakRef<T>> mainThreadWeakRef(T* obj) {
+        return std::shared_ptr<geode::WeakRef<T>>(new geode::WeakRef<T>(obj), [](geode::WeakRef<T>* ref) {
+            geode::queueInMainThread([ref] { delete ref; });
+        });
+    }
+
     constexpr std::string_view BASE_API_URL = "https://gdgauntletdeluxe.arcticwoof.xyz";
     constexpr std::string_view BASE_BOT_URL = "https://gdxbot.arcticwoof.xyz/";
 

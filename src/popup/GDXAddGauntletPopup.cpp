@@ -1,5 +1,6 @@
 #include "GDXAddGauntletPopup.hpp"
 #include "GDXGauntletManagePopup.hpp"
+#include "GDXOptionsCell.hpp"
 #include <algorithm>
 #include <unordered_map>
 #include "../include/GDXConstant.hpp"
@@ -21,6 +22,8 @@
 using namespace geode;
 using namespace geode::prelude;
 using namespace gdx;
+
+static const CCSize OPTION_ICON_SIZE = {24.f, 24.f};
 
 LevelCell* GDXAddGauntletPopup::createLevelCellFromLevel(GJGameLevel* level, int reward) {
     if (!level) {
@@ -212,100 +215,67 @@ bool GDXAddGauntletPopup::init() {
     }
 
     this->setTitle(m_localMode ? "Add Local Gauntlet" : "Add New Gauntlet");
-    addSideArt(m_mainLayer, SideArt::TopLeft, SideArtStyle::PopupGold, false);
-    addSideArt(m_mainLayer, SideArt::BottomRight, SideArtStyle::PopupGold, false);
+    addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
 
-    m_nameInput = TextInput::create(80.f, "Gauntlet Name", "chatFont.fnt");
-    m_nameInput->setLabel("Gauntlet Name");
-    m_nameInput->getCaptionLabel()->setFont("goldFont.fnt");
-    m_nameInput->getCaptionLabel()->setScale(0.4f);
-    m_nameInput->setCommonFilter(CommonFilter::Any);
-    m_mainLayer->addChildAtPosition(m_nameInput, Anchor::Left, {65, 80});
+    constexpr float optionsWidth = 190.f;
+    m_optionsList = cue::ListNode::create({optionsWidth, 200.f});
+    m_optionsList->setID("options-list");
+    m_mainLayer->addChildAtPosition(m_optionsList, Anchor::Left, {112.f, 0.f});
 
-    m_descriptionInput = TextInput::createMultiline({105.f, 40.f}, "Gauntlet Description", "chatFont.fnt");
-    m_descriptionInput->setLabel("Gauntlet Description");
-    m_descriptionInput->getCaptionLabel()->setFont("goldFont.fnt");
-    m_descriptionInput->getCaptionLabel()->setScale(0.4f);
+    auto addOption = [this](char const* title, CCNode* control, float height = 32.f) {
+        if (auto cell = GDXOptionsCell::create(title, control, {optionsWidth, height})) {
+            m_optionsList->addCell(cell);
+        }
+    };
+    auto addInput = [&addOption](char const* title, char const* placeholder, CommonFilter filter) {
+        auto input = TextInput::create(130.f, placeholder, "chatFont.fnt");
+        input->setCommonFilter(filter);
+        input->setScale(0.75f);
+        addOption(title, input);
+        return input;
+    };
+    auto addButton = [&addOption](char const* title, Button* button) {
+        // lets the list scroll when dragging from a button
+        button->setSwallowTouches(false);
+        button->setDragCancelDistance(5.f);
+        addOption(title, button);
+    };
+
+    m_nameInput = addInput("Name", "Gauntlet Name", CommonFilter::Any);
+
+    m_descriptionInput = TextInput::createMultiline({130.f, 60.f}, "Gauntlet Description", "chatFont.fnt");
     m_descriptionInput->setCommonFilter(CommonFilter::Any);
-    m_mainLayer->addChildAtPosition(m_descriptionInput, Anchor::Left, {75, 30});
+    m_descriptionInput->setScale(0.75f);
+    addOption("Description", m_descriptionInput, 53.f);
 
     if (!m_localMode) {
-        m_suggestedByInput = TextInput::create(80.f, "Suggested By", "chatFont.fnt");
-        m_suggestedByInput->setLabel("Suggested By");
-        m_suggestedByInput->getCaptionLabel()->setFont("goldFont.fnt");
-        m_suggestedByInput->getCaptionLabel()->setScale(0.4f);
-        m_suggestedByInput->setCommonFilter(CommonFilter::Int);
-        m_mainLayer->addChildAtPosition(m_suggestedByInput, Anchor::Left, {65, -20});
-
-        m_spriteByInput = TextInput::create(80.f, "Sprite By", "chatFont.fnt");
-        m_spriteByInput->setLabel("Sprite By");
-        m_spriteByInput->getCaptionLabel()->setFont("goldFont.fnt");
-        m_spriteByInput->getCaptionLabel()->setScale(0.4f);
-        m_spriteByInput->setCommonFilter(CommonFilter::Int);
-        m_mainLayer->addChildAtPosition(m_spriteByInput, Anchor::Left, {155, -20});
+        m_gauntletReward = addInput("Reward", "Gauntlet Reward", CommonFilter::Int);
+        m_suggestedByInput = addInput("Suggested By", "Account ID", CommonFilter::Int);
+        m_spriteByInput = addInput("Sprite By", "Account ID", CommonFilter::Int);
     }
 
+    m_levelInput = addInput("Level ID", "Level ID", CommonFilter::Int);
     if (!m_localMode) {
-        m_gauntletReward = TextInput::create(80.f, "Gauntlet Reward", "chatFont.fnt");
-        m_gauntletReward->setCommonFilter(CommonFilter::Int);
-        m_gauntletReward->setLabel("Gauntlet Reward");
-        m_gauntletReward->getCaptionLabel()->setFont("goldFont.fnt");
-        m_gauntletReward->getCaptionLabel()->setScale(0.4f);
-        m_mainLayer->addChildAtPosition(m_gauntletReward, Anchor::Left, {155, 80});
+        m_levelRewardInput = addInput("Level Reward", "Level Reward", CommonFilter::Int);
     }
 
     m_bgIndex = 14;
-    auto bgIcon = CCSprite::createWithSpriteFrameName(getBgIconSpriteName(m_bgIndex).c_str());
-    auto bgBtn = Button::createWithNode(
-        bgIcon,
+    m_bgIconSpr = CCSprite::createWithSpriteFrameName(getBgIconSpriteName(m_bgIndex).c_str());
+    limitNodeSize(m_bgIconSpr, OPTION_ICON_SIZE, 1.f, 0.1f);
+    m_bgIndexButton = Button::createWithNode(
+        m_bgIconSpr,
         [this](Button* sender) { this->onPickBackground(sender); });
-    if (bgBtn) {
-        bgBtn->setScaleMultiplier(1.05f);
-        m_bgIndexButton = bgBtn;
-        m_bgIconSpr = bgIcon;
-        m_buttonMenu->addChildAtPosition(bgBtn, Anchor::BottomLeft, {45, 55}, false);
-    }
+    m_bgIndexButton->setScaleMultiplier(1.05f);
+    addButton("Background", m_bgIndexButton);
 
-    auto bgLabel = Label::create("BG", "goldFont.fnt");
-    bgLabel->setScale(0.4);
-    m_bgIndexButton->addChildAtPosition(bgLabel, Anchor::Top, ccp(0, 2), ccp(0.5, 0));
-
-    m_levelInput = TextInput::create(static_cast<float>(m_localMode ? 80.f : 120.f), m_localMode ? "Enter a Level ID to add" : "Level ID", "chatFont.fnt");
-    m_levelInput->setCommonFilter(CommonFilter::Int);
-    m_levelInput->setZOrder(2);
-    m_levelInput->setLabel("Level ID");
-    m_levelInput->getCaptionLabel()->setFont("goldFont.fnt");
-    m_levelInput->getCaptionLabel()->setScale(0.4f);
-    m_mainLayer->addChildAtPosition(m_levelInput, m_localMode ? Anchor::Left : Anchor::Bottom, {static_cast<float>(m_localMode ? 155 : 10), static_cast<float>(m_localMode ? 80 : 15)}, false);
-
-    if (!m_localMode) {
-        m_levelRewardInput = TextInput::create(120.f, "Level Reward", "chatFont.fnt");
-        m_levelRewardInput->setCommonFilter(CommonFilter::Int);
-        m_levelRewardInput->setLabel("Level Reward");
-        m_levelRewardInput->getCaptionLabel()->setFont("goldFont.fnt");
-        m_levelRewardInput->getCaptionLabel()->setScale(0.4f);
-        m_levelRewardInput->setZOrder(2);
-        m_mainLayer->addChildAtPosition(m_levelRewardInput, Anchor::Bottom, {160, 15});
-    }
-
-    auto colorSpr = CCSprite::createWithSpriteFrameName("GDX_gauntletSquare_01.png"_spr);
-    colorSpr->setScale(0.4f);
-    if (colorSpr) {
-        colorSpr->setColor(m_selectedColor);
-    }
-    m_colorSpr = colorSpr;
+    m_colorSpr = CCSprite::createWithSpriteFrameName("GDX_gauntletSquare_01.png"_spr);
+    limitNodeSize(m_colorSpr, OPTION_ICON_SIZE, 1.f, 0.1f);
+    m_colorSpr->setColor(m_selectedColor);
     auto colorBtn = Button::createWithNode(
-        colorSpr,
+        m_colorSpr,
         [this](Button* sender) { this->onPickColor(sender); });
-    colorBtn->setPosition({m_descriptionInput->getPositionX() + 90, m_descriptionInput->getPositionY()});
     colorBtn->setScaleMultiplier(1.05f);
-    m_buttonMenu->addChild(colorBtn);
-
-    auto colorLabel = Label::create("Color", "goldFont.fnt");
-    colorLabel->setScale(0.4);
-    colorBtn->addChildAtPosition(colorLabel, Anchor::Top, ccp(0, 0), ccp(0.5, 0));
-
-    // featured toggle
+    addButton("Color", colorBtn);
 
     m_featureToggle = Toggler::createWithSpriteFrameNames(
         "GDX_emptyBox.png"_spr,
@@ -314,12 +284,16 @@ bool GDXAddGauntletPopup::init() {
         [this](Toggler* sender, bool) { this->onToggleFeatured(sender); }
     );
     m_featureToggle->setToggled(m_isFeatured);
-    m_buttonMenu->addChildAtPosition(m_featureToggle, Anchor::TopRight, {-20.f, -20.f}, false);
-    auto featuredLabel = Label::create("Set\nFeatured", "bigFont.fnt");
-    featuredLabel->setAlignment(Label::Alignment::Right);
-    featuredLabel->setAnchorPoint({1.f, 0.5f});
-    featuredLabel->setScale(0.35f);
-    m_mainLayer->addChildAtPosition(featuredLabel, Anchor::TopRight, {-35.f, -20.f}, false);
+    addButton("Featured", m_featureToggle);
+
+    if (m_localMode) {
+        m_spriteNameLabel = Label::create("none", "bigFont.fnt");
+        m_spriteNameLabel->setLimitLabelWidth(100.f, 0.4f, 0.1f);
+        m_spriteNameLabel->setAnchorPoint({1.f, 0.5f});
+        addOption("Sprite", m_spriteNameLabel);
+    }
+
+    m_optionsList->scrollToTop();
 
     auto listSize = CCSizeMake(356.f, 250.f);
     m_levelList = cue::ListNode::create(listSize);
@@ -331,7 +305,7 @@ bool GDXAddGauntletPopup::init() {
             ->setAxisReverse(true)
             ->setAxisAlignment(AxisAlignment::End)
             ->setAutoGrowAxis(listSize.height));
-    m_mainLayer->addChildAtPosition(m_levelList, Anchor::Right, {-180.f, 0.f});
+    m_mainLayer->addChildAtPosition(m_levelList, Anchor::Right, {-160.f, 0.f});
     m_levelList->getScrollLayer()->m_disableMovement = true;
     refreshLevelList();
 
@@ -345,7 +319,6 @@ bool GDXAddGauntletPopup::init() {
 
     m_settingsMenu = CCMenu::create();
     m_settingsMenu->addChild(addLevelBtn);
-    m_settingsMenu->addChild(saveBtn);
     if (m_localMode) {
         auto addSpriteBtn = Button::createWithNode(
             ButtonSprite::create("Add Sprite", 100.f, 80.f, 1.f, true, "goldFont.fnt", "GJ_button_05.png"),
@@ -353,25 +326,18 @@ bool GDXAddGauntletPopup::init() {
         if (addSpriteBtn) {
             m_settingsMenu->addChild(addSpriteBtn);
         }
-
-        m_spriteNameLabel = Label::create("Sprite: none", "bigFont.fnt");
-        if (m_spriteNameLabel) {
-            m_spriteNameLabel->setLimitLabelWidth(80.f, 0.5f, 0.4f);
-            m_spriteNameLabel->setAlignment(Label::Alignment::Center);
-            m_spriteNameLabel->setAnchorPoint({0.5f, 0.5f});
-            m_spriteNameLabel->setPosition({0.f, -20.f});
-            m_mainLayer->addChildAtPosition(m_spriteNameLabel, Anchor::BottomRight, {-180.f, 22.f}, false);
-        }
     }
+    m_settingsMenu->addChild(saveBtn);
 
-    m_settingsMenu->setLayout(ColumnLayout::create()
+    m_settingsMenu->setLayout(RowLayout::create()
             ->setGap(10.f)
-            ->setAxisAlignment(AxisAlignment::Center)
-            ->setAxisReverse(true));
-    m_settingsMenu->setContentHeight(m_localMode ? 120.f : 100.f);
-    m_settingsMenu->setContentWidth(100.f);
+            ->setAxisAlignment(AxisAlignment::Center));
+    m_settingsMenu->ignoreAnchorPointForPosition(false);
+    m_settingsMenu->setAnchorPoint({0.5f, 0.5f});
+    m_settingsMenu->setContentSize({400.f, 40.f});
+    m_settingsMenu->setScale(0.8f);
     m_settingsMenu->updateLayout();
-    m_mainLayer->addChildAtPosition(m_settingsMenu, Anchor::BottomLeft, {140, static_cast<float>(m_localMode ? 75 : 55)}, false);
+    m_mainLayer->addChildAtPosition(m_settingsMenu, Anchor::Bottom, {0.f, 19.f}, false);
 
     return true;
 }
@@ -534,7 +500,7 @@ void GDXAddGauntletPopup::updateLocalSpriteNameLabel() {
         auto pos = m_spritePath.find_last_of("/\\");
         spriteName = pos == std::string::npos ? m_spritePath : m_spritePath.substr(pos + 1);
     }
-    m_spriteNameLabel->setText(fmt::format("Sprite: {}", spriteName));
+    m_spriteNameLabel->setText(spriteName);
 }
 
 void GDXAddGauntletPopup::onPickBackground(CCObject* sender) {
@@ -564,6 +530,7 @@ void GDXAddGauntletPopup::updateBgIcon() {
     if (!icon) {
         return;
     }
+    limitNodeSize(icon, OPTION_ICON_SIZE, 1.f, 0.1f);
     m_bgIconSpr = icon;
     m_bgIndexButton->setDisplayNode(icon);
 }
