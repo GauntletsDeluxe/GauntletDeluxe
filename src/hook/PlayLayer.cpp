@@ -11,7 +11,7 @@
 
 using namespace geode::prelude;
 using namespace gdx;
-using namespace arcticwoof::currency;
+using namespace arcticwoof;
 
 using CompletionStats = GDXAntiCheat::Stats;
 
@@ -25,13 +25,21 @@ class $modify(GDXPlayLayer, PlayLayer) {
         int m_pendingLevelId = 0;
         int m_pollTicks = 0;
         bool m_antiCheatEnabled = false;
+        bool m_fastLayoutsAntiCheatEnabled = false;
     };
 
     bool init(GJGameLevel* level, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, dontCreateObjects)) return false;
-
         int levelId = level ? static_cast<int>(level->m_levelID) : 0;
-        if (levelId && gdx::isPlayingGauntletLevel(levelId) && !gdx::isLocalPlayingGauntletLevel(levelId)) {
+        bool useAntiCheat = levelId && gdx::isPlayingGauntletLevel(levelId) && !gdx::isLocalPlayingGauntletLevel(levelId);
+        bool fastLayoutsEnabled = useAntiCheat && GDXAntiCheat::enableFastLayoutsAntiCheat();
+
+        if (!PlayLayer::init(level, dontCreateObjects)) {
+            if (fastLayoutsEnabled) GDXAntiCheat::disableFastLayoutsAntiCheat();
+            return false;
+        }
+
+        m_fields->m_fastLayoutsAntiCheatEnabled = fastLayoutsEnabled;
+        if (useAntiCheat) {
             GDXAntiCheat::enableQOLModAntiCheat();
             m_fields->m_antiCheatEnabled = true;
         }
@@ -42,6 +50,10 @@ class $modify(GDXPlayLayer, PlayLayer) {
         if (m_fields->m_antiCheatEnabled) {
             GDXAntiCheat::disableQOLModAntiCheat();
             m_fields->m_antiCheatEnabled = false;
+        }
+        if (m_fields->m_fastLayoutsAntiCheatEnabled) {
+            GDXAntiCheat::disableFastLayoutsAntiCheat();
+            m_fields->m_fastLayoutsAntiCheatEnabled = false;
         }
         PlayLayer::onQuit();
     }
@@ -151,8 +163,12 @@ class $modify(GDXPlayLayer, PlayLayer) {
                     completedLevels.insert(levelId);
                     saveCompletedGauntletLevels(completedLevels, false);
                 }
-
-                appendCurrency(CCSprite::createWithSpriteFrameName("GDX_levelPoint.png"_spr), nullptr, levelPointsValue, rewardValue, false, ccColor3B{ 217, 40, 250 }, true);
+                auto pointCurrency = CurrencyQueue::createWithSprite(CCSprite::createWithSpriteFrameName("GDX_levelPoint.png"_spr), "level-points"_spr, true);
+                if (!pointCurrency) return;
+                // the server total already includes the reward, so count up from the previous total
+                pointCurrency->setValue(static_cast<int>(levelPointsValue - rewardValue));
+                pointCurrency->setCount(static_cast<int>(rewardValue));
+                pointCurrency->setColor({ 217, 40, 250 });
             });
             co_return;
         }, []() {});

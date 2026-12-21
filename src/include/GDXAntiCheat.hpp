@@ -2,6 +2,7 @@
 #include <Geode/Geode.hpp>
 #include <eclipse.eclipse-menu/eclipse.hpp>
 #include <thesillydoggo.qolmod/api/AntiCheat.hpp>
+#include <metrose.fast-layouts/API.hpp>
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -89,6 +90,17 @@ public:
 
     static void disableQOLModAntiCheat() {
         qolmod::api::disableAntiCheat();
+    }
+
+    // fast layout anti cheat
+    static bool enableFastLayoutsAntiCheat() {
+        if (fl::getAntiCheat()) return false;
+        fl::setAntiCheat(true);
+        return true;
+    }
+
+    static void disableFastLayoutsAntiCheat() {
+        fl::setAntiCheat(false);
     }
     
 
