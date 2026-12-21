@@ -44,9 +44,7 @@ bool GDXAddTagsPopup::init() {
     }
 
     setTitle(m_editIndex >= 0 ? "Edit Tag" : "Add Tag");
-    addSideArt(m_mainLayer, SideArt::BottomLeft, SideArtStyle::PopupGold, false);
-    addSideArt(m_mainLayer, SideArt::BottomRight, SideArtStyle::PopupGold, false);
-    addSideArt(m_mainLayer, SideArt::TopRight, SideArtStyle::PopupGold, false);
+    addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
 
     // tall enough for every row, so the list never has to scroll
     constexpr float listWidth = 230.f;

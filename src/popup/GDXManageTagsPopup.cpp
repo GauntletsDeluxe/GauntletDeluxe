@@ -30,8 +30,7 @@ bool GDXManageTagsPopup::init() {
     }
 
     setTitle("Manage Tags");
-    addSideArt(m_mainLayer, SideArt::TopLeft, SideArtStyle::PopupGold, false);
-    addSideArt(m_mainLayer, SideArt::TopRight, SideArtStyle::PopupGold, false);
+    addSideArt(m_buttonMenu, SideArt::All, SideArtStyle::PopupGold, false);
 
     m_searchInput = TextInput::create(380.f, "Search tags", "chatFont.fnt");
     if (m_searchInput) {

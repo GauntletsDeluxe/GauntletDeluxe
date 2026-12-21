@@ -80,7 +80,7 @@ bool GDXGauntletManagePopup::init() {
 
     if (m_localMode) {
         auto addBtn = Button::createWithNode(
-            ButtonSprite::create("Add Local Gauntlet", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_01.png"),
+            ButtonSprite::create("Add Gauntlet", 100.f, 80.f, 1.f, true, "bigFont.fnt", "GJ_button_01.png"),
             [this](Button* sender) { this->onAdd(sender); });
         addAction(addBtn);
 
